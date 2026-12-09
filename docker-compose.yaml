@@ -32,6 +32,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-expenses}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-expenses}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-expenses}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me-0123456789}
+      JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
+      ADMIN_NAME: ${ADMIN_NAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345!}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz/ready"]

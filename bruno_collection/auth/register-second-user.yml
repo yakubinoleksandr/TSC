@@ -1,0 +1,41 @@
+info:
+  name: "Register second user"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{otherName}}",
+        "password": "{{userPassword}}"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.role
+      operator: eq
+      value: "user"
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("otherName", "other_" + Date.now());
+    - type: after-response
+      code: |-
+        bru.setVar("otherUserId", res.body.id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Second user, used for ownership checks and later promoted to auditor.

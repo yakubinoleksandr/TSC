@@ -1,0 +1,35 @@
+info:
+  name: "Login as auditor (fresh token)"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/login"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{otherName}}",
+        "password": "{{userPassword}}"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("auditorToken", res.body.access_token);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Roles live in the token, so the promoted user must log in again. Stores `auditorToken`.

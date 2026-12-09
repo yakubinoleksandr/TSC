@@ -1,11 +1,14 @@
 info:
-  name: Delete user
+  name: "Delete user as admin"
   type: http
-  seq: 3
+  seq: 9
 
 http:
   method: DELETE
   url: "{{baseUrl}}/user/{{userId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
   auth: inherit
 
 runtime:
@@ -18,4 +21,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns 204. The database also removes personal categories and records of this user.
+  Admin: 204. The database also removes personal categories and records of the user.

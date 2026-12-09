@@ -1,0 +1,27 @@
+info:
+  name: "Delete global category as user (403)"
+  type: http
+  seq: 4
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/category/{{categoryId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.error
+      operator: eq
+      value: "forbidden"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Only admins delete global categories.

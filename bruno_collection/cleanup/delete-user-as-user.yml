@@ -1,0 +1,27 @@
+info:
+  name: "Delete user as user (403)"
+  type: http
+  seq: 6
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/user/{{otherUserId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.error
+      operator: eq
+      value: "forbidden"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Only admins delete users.

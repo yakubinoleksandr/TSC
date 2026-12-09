@@ -1,5 +1,5 @@
 info:
-  name: Readiness probe
+  name: "Readiness probe (public)"
   type: http
   seq: 2
 
@@ -24,4 +24,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns `ready` when the database answers `SELECT 1`; otherwise 503.
+  Public. Returns `ready` when the database answers.

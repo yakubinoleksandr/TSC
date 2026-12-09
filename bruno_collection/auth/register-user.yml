@@ -1,0 +1,42 @@
+info:
+  name: "Register user"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/register"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{userName}}",
+        "password": "{{userPassword}}"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.role
+      operator: eq
+      value: "user"
+  scripts:
+    - type: before-request
+      code: |-
+        bru.setVar("userName", "user_" + Date.now());
+        bru.setVar("userPassword", "Passw0rd!123");
+    - type: after-response
+      code: |-
+        bru.setVar("userId", res.body.id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Public. Registers a user with the default role `user` and stores `userId`. The name is randomized per run.

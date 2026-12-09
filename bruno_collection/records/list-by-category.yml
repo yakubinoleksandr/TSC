@@ -1,7 +1,7 @@
 info:
-  name: Get records by category_id
+  name: "Filter records by category_id"
   type: http
-  seq: 8
+  seq: 9
 
 http:
   method: GET
@@ -10,6 +10,9 @@ http:
     - name: category_id
       value: "{{categoryId}}"
       type: query
+  headers:
+    - name: Authorization
+      value: "Bearer {{userToken}}"
   auth: inherit
 
 runtime:
@@ -24,4 +27,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Filter by `category_id`.
+  For users the result is always restricted to their own records.

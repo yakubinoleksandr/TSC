@@ -1,0 +1,35 @@
+info:
+  name: "Auditor: create global category (403)"
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{baseUrl}}/category/global"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{auditorToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Nope"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.error
+      operator: eq
+      value: "forbidden"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Read-only.

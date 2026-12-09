@@ -1,5 +1,5 @@
 info:
-  name: Create record - someone else's personal category (403)
+  name: "Create record in someone else's personal category (404)"
   type: http
   seq: 3
 
@@ -8,12 +8,13 @@ http:
   url: "{{baseUrl}}/record"
   headers:
     - name: Content-Type
-      value: application/json
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{otherToken}}"
   body:
     type: json
     data: |-
       {
-        "user_id": {{otherUserId}},
         "category_id": {{personalCategoryId}},
         "amount": 15.50
       }
@@ -23,13 +24,13 @@ runtime:
   assertions:
     - expression: res.status
       operator: eq
-      value: "403"
+      value: "404"
     - expression: res.body.error
       operator: eq
-      value: "forbidden"
+      value: "not_found"
 
 settings:
   encodeUrl: true
 
 docs: |-
-  A personal category can be selected only by its owner.
+  Foreign data returns 404.

@@ -1,11 +1,14 @@
 info:
-  name: Delete second user
+  name: "Delete second user as admin"
   type: http
-  seq: 4
+  seq: 8
 
 http:
   method: DELETE
   url: "{{baseUrl}}/user/{{otherUserId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
   auth: inherit
 
 runtime:
@@ -18,4 +21,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns 204.
+  Admin: 204.

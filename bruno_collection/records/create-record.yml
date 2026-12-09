@@ -1,5 +1,5 @@
 info:
-  name: Create record (global category)
+  name: "Create record"
   type: http
   seq: 1
 
@@ -8,12 +8,13 @@ http:
   url: "{{baseUrl}}/record"
   headers:
     - name: Content-Type
-      value: application/json
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
   body:
     type: json
     data: |-
       {
-        "user_id": {{userId}},
         "category_id": {{categoryId}},
         "created_at": "2026-11-28T10:00:00Z",
         "amount": 249.99
@@ -37,4 +38,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Needs `userId` and `categoryId`. `created_at` is optional (defaults to now, UTC).
+  `user_id` is optional and defaults to the caller. Stores `recordId`.

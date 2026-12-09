@@ -1,5 +1,5 @@
 info:
-  name: Create record (own personal category)
+  name: "Create record in own personal category"
   type: http
   seq: 2
 
@@ -8,12 +8,13 @@ http:
   url: "{{baseUrl}}/record"
   headers:
     - name: Content-Type
-      value: application/json
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
   body:
     type: json
     data: |-
       {
-        "user_id": {{userId}},
         "category_id": {{personalCategoryId}},
         "amount": 15.50
       }

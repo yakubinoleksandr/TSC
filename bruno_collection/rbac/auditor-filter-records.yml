@@ -1,0 +1,30 @@
+info:
+  name: "Auditor: filter any user's records"
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/record?user_id={{userId}}"
+  params:
+    - name: user_id
+      value: "{{userId}}"
+      type: query
+  headers:
+    - name: Authorization
+      value: "Bearer {{auditorToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body
+      operator: isArray
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Filtering across all users.

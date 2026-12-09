@@ -1,11 +1,14 @@
 info:
-  name: Delete user - not found (404)
+  name: "Delete user - not found (404)"
   type: http
-  seq: 6
+  seq: 10
 
 http:
   method: DELETE
   url: "{{baseUrl}}/user/999999"
+  headers:
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
   auth: inherit
 
 runtime:
@@ -13,6 +16,9 @@ runtime:
     - expression: res.status
       operator: eq
       value: "404"
+    - expression: res.body.error
+      operator: eq
+      value: "not_found"
 
 settings:
   encodeUrl: true

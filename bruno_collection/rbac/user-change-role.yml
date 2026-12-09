@@ -1,0 +1,35 @@
+info:
+  name: "User: change role (403)"
+  type: http
+  seq: 10
+
+http:
+  method: PUT
+  url: "{{baseUrl}}/user/{{otherUserId}}/role"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "role": "admin"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.error
+      operator: eq
+      value: "forbidden"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Role management is admin-only.

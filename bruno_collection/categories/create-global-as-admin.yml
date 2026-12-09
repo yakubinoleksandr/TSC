@@ -1,0 +1,36 @@
+info:
+  name: "Create global category as admin"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/category/global"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Groceries {{userName}}"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("categoryId", res.body.id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Only admins can create global categories. Stores `categoryId`.

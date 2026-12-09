@@ -1,0 +1,36 @@
+info:
+  name: "Create personal category for another user as user (404)"
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{baseUrl}}/category"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Sneaky",
+        "user_id": {{otherUserId}}
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.error
+      operator: eq
+      value: "not_found"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Users can only create their own categories.

@@ -5,3 +5,13 @@ variables:
     enabled: true
     secret: false
     description: Base URL of the locally running application
+  - name: adminName
+    value: admin
+    enabled: true
+    secret: false
+    description: Login of the bootstrap administrator (ADMIN_NAME)
+  - name: adminPassword
+    value: Admin12345!
+    enabled: true
+    secret: false
+    description: Password of the bootstrap administrator (ADMIN_PASSWORD)

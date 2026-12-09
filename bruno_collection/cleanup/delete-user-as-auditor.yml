@@ -1,0 +1,27 @@
+info:
+  name: "Delete user as auditor (403)"
+  type: http
+  seq: 7
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/user/{{userId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{auditorToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "403"
+    - expression: res.body.error
+      operator: eq
+      value: "forbidden"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Auditors cannot modify data.

@@ -1,5 +1,5 @@
 info:
-  name: Liveness probe
+  name: "Liveness probe (public)"
   type: http
   seq: 1
 
@@ -21,4 +21,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns `alive` and a UTC timestamp.
+  Public. Returns `alive` and a UTC timestamp.

@@ -1,0 +1,24 @@
+info:
+  name: "Get any profile as admin"
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{baseUrl}}/user/{{userId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Admins and auditors can read any profile.

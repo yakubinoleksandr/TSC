@@ -1,0 +1,24 @@
+info:
+  name: "Auditor: view any record"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{baseUrl}}/record/{{recordId}}"
+  headers:
+    - name: Authorization
+      value: "Bearer {{auditorToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Auditors can view any user's records.

@@ -1,7 +1,7 @@
 info:
-  name: Get records by user_id
+  name: "Filter records by own user_id"
   type: http
-  seq: 7
+  seq: 8
 
 http:
   method: GET
@@ -10,6 +10,9 @@ http:
     - name: user_id
       value: "{{userId}}"
       type: query
+  headers:
+    - name: Authorization
+      value: "Bearer {{userToken}}"
   auth: inherit
 
 runtime:
@@ -24,4 +27,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Filter by `user_id`.
+  Users may filter only by their own id.

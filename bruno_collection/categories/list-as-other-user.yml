@@ -1,0 +1,34 @@
+info:
+  name: "List categories as another user"
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{baseUrl}}/category"
+  headers:
+    - name: Authorization
+      value: "Bearer {{otherToken}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body
+      operator: isArray
+  scripts:
+    - type: tests
+      code: |-
+        test("personal category is hidden", function() {
+          const ids = res.body.map(c => c.id);
+          expect(ids).to.include(bru.getVar("categoryId"));
+          expect(ids).to.not.include(bru.getVar("personalCategoryId"));
+        });
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Personal categories are visible only to their owner.

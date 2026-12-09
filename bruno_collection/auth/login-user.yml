@@ -1,0 +1,38 @@
+info:
+  name: "Login as user"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{baseUrl}}/login"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "{{userName}}",
+        "password": "{{userPassword}}"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.token_type
+      operator: eq
+      value: "Bearer"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("userToken", res.body.access_token);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Returns an Access JWT (roles in the `roles` claim). Stored in `userToken`.

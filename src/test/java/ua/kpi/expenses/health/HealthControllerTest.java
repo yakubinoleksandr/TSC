@@ -13,11 +13,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import ua.kpi.expenses.PostgresTestConfig;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(PostgresTestConfig.class)
 class HealthControllerTest {
 
     @Autowired
@@ -42,7 +45,7 @@ class HealthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value("ready"))
-                .andExpect(jsonPath("$.database").value("not_connected_yet"))
+                .andExpect(jsonPath("$.database").value("connected"))
                 .andExpect(jsonPath("$.timestamp").exists())
                 .andReturn().getResponse().getContentAsString();
 

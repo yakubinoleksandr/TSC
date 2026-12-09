@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  # Application metrics (business + HTTP/gRPC/JVM) exported by the OTel Collector.
+  # honor_labels keeps job="user-service" / job="expense-service" set by the Collector
+  # instead of overwriting it with job="otel-collector".
+  - job_name: otel-collector
+    honor_labels: true
+    static_configs:
+      - targets: ["otel-collector:8889"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

@@ -15,10 +15,12 @@ WORKDIR /app
 
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build /workspace/expense-service/target/app.jar app.jar
+# OpenTelemetry Java agent (copied by maven-dependency-plugin during the build)
+COPY --from=build /workspace/expense-service/target/otel/opentelemetry-javaagent.jar opentelemetry-javaagent.jar
 USER app
 
 EXPOSE 8080
-HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
+HEALTHCHECK --interval=15s --timeout=3s --start-period=45s --retries=3 \
   CMD wget -qO- http://localhost:8080/healthz/live || exit 1
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-javaagent:/app/opentelemetry-javaagent.jar", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

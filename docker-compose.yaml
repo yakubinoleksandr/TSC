@@ -44,6 +44,8 @@ services:
     depends_on:
       user-db:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     ports:
       - "${USER_SERVICE_PORT:-8081}:8081"
       - "${USER_GRPC_PORT:-9090}:9090"
@@ -56,13 +58,23 @@ services:
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
       ADMIN_NAME: ${ADMIN_NAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345!}
+      # OpenTelemetry Java agent (LR6): traces + metrics -> OTel Collector, W3C Trace Context propagation
+      OTEL_SERVICE_NAME: user-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_PROPAGATORS: tracecontext,baggage
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: "10000"
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=docker-compose
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8081/healthz/ready"]
       interval: 15s
       timeout: 3s
       retries: 3
-      start_period: 30s
+      start_period: 45s
 
   expense-service:
     build:
@@ -75,6 +87,8 @@ services:
         condition: service_healthy
       user-service:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     ports:
       - "${EXPENSE_SERVICE_PORT:-8080}:8080"
     environment:
@@ -83,14 +97,88 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${EXPENSE_DB_PASSWORD:-expenses}
       USER_SERVICE_GRPC_HOST: user-service
       USER_SERVICE_GRPC_PORT: "9090"
+      # OpenTelemetry Java agent (LR6): traces + metrics -> OTel Collector, W3C Trace Context propagation
+      OTEL_SERVICE_NAME: expense-service
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      OTEL_PROPAGATORS: tracecontext,baggage
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: "10000"
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=docker-compose
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz/ready"]
       interval: 15s
       timeout: 3s
       retries: 3
-      start_period: 30s
+      start_period: 45s
+
+  # ---------- Observability stack (LR6) ----------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    container_name: otel-collector
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./monitoring/otel-collector/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+      - "8889:8889"     # Prometheus exporter (application metrics)
+      - "13133:13133"   # health check
+    depends_on:
+      - jaeger
+    restart: unless-stopped
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: jaeger
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"   # Jaeger UI
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9091}:9090"
+    depends_on:
+      - otel-collector
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/json_dashboards/expense-platform.json
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      # Grafana Provisioning: dashboard provider + data sources, dashboards as JSON files
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/json_dashboards
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - jaeger
+    restart: unless-stopped
 
 volumes:
   userdb-data:
   expensedb-data:
+  prometheus-data:
+  grafana-data:

@@ -2,6 +2,9 @@ package ua.kpi.expenses.health;
 
 import java.time.Clock;
 import java.time.Instant;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,14 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class HealthController {
 
     private final Clock clock;
+    private final JdbcTemplate jdbc;
 
     /**
      * Creates the controller.
      *
      * @param clock UTC clock used to build timestamps
+     * @param jdbc  JDBC access used to probe the database
      */
-    public HealthController(Clock clock) {
+    public HealthController(Clock clock, JdbcTemplate jdbc) {
         this.clock = clock;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -36,14 +42,19 @@ public class HealthController {
     }
 
     /**
-     * Readiness probe: confirms that the service can handle traffic.
-     * No external dependencies are connected yet in Lab 1.
+     * Readiness probe: confirms that the service can handle traffic, i.e. the database responds.
      *
-     * @return 200 OK with status "ready", dependency state and a UTC timestamp
+     * @return 200 OK with status "ready" and database "connected", or 503 when the database is down
      */
     @GetMapping("/ready")
     public ResponseEntity<HealthResponse> ready() {
-        return ResponseEntity.ok(new HealthResponse("ready", "not_connected_yet", now()));
+        try {
+            jdbc.queryForObject("SELECT 1", Integer.class);
+        } catch (DataAccessException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(new HealthResponse("not_ready", "unavailable", now()));
+        }
+        return ResponseEntity.ok(new HealthResponse("ready", "connected", now()));
     }
 
     private String now() {

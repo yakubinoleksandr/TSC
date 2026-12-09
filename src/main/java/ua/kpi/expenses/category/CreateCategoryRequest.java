@@ -6,10 +6,10 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of POST /category.
+ * Body of POST /category (personal category).
  *
  * @param name   category name
- * @param userId optional owner; when omitted the category is global
+ * @param userId optional owner; defaults to the caller. Only admins may name another user.
  */
 public record CreateCategoryRequest(
         @NotBlank(message = "name must not be blank")

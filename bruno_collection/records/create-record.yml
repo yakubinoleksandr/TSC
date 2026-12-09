@@ -1,5 +1,5 @@
 info:
-  name: Create record
+  name: Create record (global category)
   type: http
   seq: 1
 
@@ -37,4 +37,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Needs `userId` and `categoryId` (run Create user / Create category first). `created_at` is optional.
+  Needs `userId` and `categoryId`. `created_at` is optional (defaults to now, UTC).

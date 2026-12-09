@@ -1,7 +1,7 @@
 info:
   name: Get records by user_id
   type: http
-  seq: 5
+  seq: 7
 
 http:
   method: GET

@@ -1,0 +1,21 @@
+info:
+  name: Delete personal category
+  type: http
+  seq: 1
+
+http:
+  method: DELETE
+  url: "{{baseUrl}}/category/{{personalCategoryId}}"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Returns 204. Also removes records of this category.

@@ -1,7 +1,7 @@
 info:
   name: Get user - not found (404)
   type: http
-  seq: 5
+  seq: 6
 
 http:
   method: GET

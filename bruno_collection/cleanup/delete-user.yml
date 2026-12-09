@@ -1,7 +1,7 @@
 info:
   name: Delete user
   type: http
-  seq: 2
+  seq: 3
 
 http:
   method: DELETE
@@ -18,4 +18,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns 204. Also removes records of this user.
+  Returns 204. The database also removes personal categories and records of this user.

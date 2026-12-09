@@ -16,9 +16,12 @@ runtime:
     - expression: res.body.status
       operator: eq
       value: "ready"
+    - expression: res.body.database
+      operator: eq
+      value: "connected"
 
 settings:
   encodeUrl: true
 
 docs: |-
-  Returns `ready` and the database state.
+  Returns `ready` when the database answers `SELECT 1`; otherwise 503.

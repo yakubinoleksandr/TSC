@@ -10,24 +10,13 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import ua.kpi.expenses.PostgresTestConfig;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.test.web.servlet.MockMvc;
+import ua.kpi.expenses.AbstractIntegrationTest;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(PostgresTestConfig.class)
-class HealthControllerTest {
-
-    @Autowired
-    private MockMvc mockMvc;
+class HealthControllerTest extends AbstractIntegrationTest {
 
     @Test
-    void liveReturnsAliveWithUtcTimestamp() throws Exception {
+    void liveIsPublicAndReturnsAliveWithUtcTimestamp() throws Exception {
         String body = mockMvc.perform(get("/healthz/live"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
@@ -40,7 +29,7 @@ class HealthControllerTest {
     }
 
     @Test
-    void readyReturnsReadyWithDatabaseInfo() throws Exception {
+    void readyIsPublicAndReportsDatabase() throws Exception {
         String body = mockMvc.perform(get("/healthz/ready"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))

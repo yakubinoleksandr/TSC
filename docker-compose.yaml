@@ -1,15 +1,15 @@
 services:
-  db:
+  user-db:
     image: postgres:16-alpine
-    container_name: expense-db
+    container_name: user-db
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-expenses}
-      POSTGRES_USER: ${POSTGRES_USER:-expenses}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-expenses}
+      POSTGRES_DB: ${USER_DB_NAME:-users}
+      POSTGRES_USER: ${USER_DB_USER:-users}
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:-users}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "${USER_DB_PORT:-5432}:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - userdb-data:/var/lib/postgresql/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -17,25 +17,72 @@ services:
       timeout: 3s
       retries: 10
 
-  app:
+  expense-db:
+    image: postgres:16-alpine
+    container_name: expense-db
+    environment:
+      POSTGRES_DB: ${EXPENSE_DB_NAME:-expenses}
+      POSTGRES_USER: ${EXPENSE_DB_USER:-expenses}
+      POSTGRES_PASSWORD: ${EXPENSE_DB_PASSWORD:-expenses}
+    ports:
+      - "${EXPENSE_DB_PORT:-5433}:5432"
+    volumes:
+      - expensedb-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  user-service:
     build:
       context: .
-    image: expense-app:latest
-    container_name: expense-app
+      dockerfile: user-service/Dockerfile
+    image: user-service:latest
+    container_name: user-service
     depends_on:
-      db:
+      user-db:
         condition: service_healthy
     ports:
-      - "${APP_PORT:-8080}:8080"
+      - "${USER_SERVICE_PORT:-8081}:8081"
+      - "${USER_GRPC_PORT:-9090}:9090"
     environment:
-      PORT: "8080"
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-expenses}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-expenses}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-expenses}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-db:5432/${USER_DB_NAME:-users}
+      SPRING_DATASOURCE_USERNAME: ${USER_DB_USER:-users}
+      SPRING_DATASOURCE_PASSWORD: ${USER_DB_PASSWORD:-users}
+      GRPC_PORT: "9090"
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me-0123456789}
       JWT_TTL_MINUTES: ${JWT_TTL_MINUTES:-60}
       ADMIN_NAME: ${ADMIN_NAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345!}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/healthz/ready"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+
+  expense-service:
+    build:
+      context: .
+      dockerfile: expense-service/Dockerfile
+    image: expense-service:latest
+    container_name: expense-service
+    depends_on:
+      expense-db:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+    ports:
+      - "${EXPENSE_SERVICE_PORT:-8080}:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://expense-db:5432/${EXPENSE_DB_NAME:-expenses}
+      SPRING_DATASOURCE_USERNAME: ${EXPENSE_DB_USER:-expenses}
+      SPRING_DATASOURCE_PASSWORD: ${EXPENSE_DB_PASSWORD:-expenses}
+      USER_SERVICE_GRPC_HOST: user-service
+      USER_SERVICE_GRPC_PORT: "9090"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz/ready"]
@@ -45,4 +92,5 @@ services:
       start_period: 30s
 
 volumes:
-  pgdata:
+  userdb-data:
+  expensedb-data:

@@ -34,7 +34,7 @@ public class UserController {
      * @return all users
      */
     @GetMapping("/users")
-    public List<User> list() {
+    public List<UserResponse> list() {
         return service.findAll();
     }
 
@@ -45,7 +45,7 @@ public class UserController {
      * @return the user
      */
     @GetMapping("/user/{id}")
-    public User get(@PathVariable long id) {
+    public UserResponse get(@PathVariable long id) {
         return service.getById(id);
     }
 
@@ -56,8 +56,8 @@ public class UserController {
      * @return 201 with the created user
      */
     @PostMapping("/user")
-    public ResponseEntity<User> create(@Valid @RequestBody CreateUserRequest request) {
-        User user = service.create(request.name());
+    public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
+        UserResponse user = service.create(request.name());
         return ResponseEntity.created(URI.create("/user/" + user.id())).body(user);
     }
 

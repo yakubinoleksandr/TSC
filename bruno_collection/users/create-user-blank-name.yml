@@ -1,0 +1,33 @@
+info:
+  name: Create user - blank name (400)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/user"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": " "
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.error
+      operator: eq
+      value: "invalid_request"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Validation error: `name` must not be blank.

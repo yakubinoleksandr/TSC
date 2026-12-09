@@ -1,0 +1,24 @@
+info:
+  name: Liveness probe
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{baseUrl}}/healthz/live"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "alive"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Returns `alive` and a UTC timestamp.

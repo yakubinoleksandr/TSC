@@ -1,0 +1,37 @@
+info:
+  name: Create category
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{baseUrl}}/category"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Food"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
+    - expression: res.body.name
+      operator: eq
+      value: "Food"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("categoryId", res.body.id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Creates a category and stores its id in the `categoryId` runtime variable.

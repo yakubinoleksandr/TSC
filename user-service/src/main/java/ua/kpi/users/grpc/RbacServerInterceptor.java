@@ -1,5 +1,7 @@
 package ua.kpi.users.grpc;
 
+import static net.logstash.logback.argument.StructuredArguments.kv;
+
 import io.grpc.Context;
 import io.grpc.Contexts;
 import io.grpc.Metadata;
@@ -10,6 +12,8 @@ import io.grpc.Status;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -28,6 +32,8 @@ public class RbacServerInterceptor implements ServerInterceptor {
 
     /** The authenticated caller, available to service implementations through the gRPC context. */
     public static final Context.Key<GrpcPrincipal> PRINCIPAL = Context.key("principal");
+
+    private static final Logger LOG = LoggerFactory.getLogger(RbacServerInterceptor.class);
 
     private static final Metadata.Key<String> AUTHORIZATION =
             Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
@@ -80,6 +86,9 @@ public class RbacServerInterceptor implements ServerInterceptor {
     }
 
     private static <ReqT, RespT> ServerCall.Listener<ReqT> reject(ServerCall<ReqT, RespT> call, Status status) {
+        LOG.warn("gRPC call rejected by RBAC interceptor {} {}",
+                kv("grpc_method", call.getMethodDescriptor().getFullMethodName()),
+                kv("grpc_status", status.getCode().name()));
         call.close(status, new Metadata());
         return new ServerCall.Listener<ReqT>() {
         };

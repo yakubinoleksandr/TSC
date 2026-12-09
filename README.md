@@ -1,9 +1,11 @@
-# Expense App — лабораторні роботи №1–5
+# Expense App — лабораторні роботи №1–6
 
 Технології розроблення серверних компонентів, КПІ ім. Ігоря Сікорського.
 
 Облік витрат на **Java 21 + Spring Boot 3**. У ЛР5 моноліт розділено на два мікросервіси, які
-спілкуються синхронно через **gRPC**; зовнішнє API доповнено **JSON-RPC 2.0**.
+спілкуються синхронно через **gRPC**; зовнішнє API доповнено **JSON-RPC 2.0**. У ЛР6 обидва сервіси
+інструментовано **OpenTelemetry** (трасування, метрики, JSON-логи з `trace_id`) зі стеком OTel Collector + Jaeger +
+Prometheus + Grafana.
 
 | ЛР | Зміст |
 |----|-------|
@@ -12,6 +14,7 @@
 | 3 | PostgreSQL, JPA/Hibernate, Flyway, валідація, варіант 2 (персональні та глобальні категорії) |
 | 4 | JWT, Argon2id, RBAC (user / auditor / admin) |
 | 5 | Два мікросервіси, gRPC (+ RBAC-interceptor), JSON-RPC 2.0 (+ batch), окремі БД, колекція Bruno для REST / JSON-RPC / gRPC |
+| 6 | Observability: OpenTelemetry (W3C Trace Context через HTTP і gRPC), OTel Collector, Jaeger, Prometheus, Grafana Provisioning, JSON-логи з `trace_id` / `span_id` |
 
 ## Архітектура
 
@@ -221,6 +224,148 @@ grpcurl -plaintext -d '{"token":"'$TOKEN'"}' localhost:9090 auth.AuthService/Val
 > в Expense Service (різні БД). Токен видаленого користувача одразу перестає працювати (`ValidateToken` перевіряє існування),
 > а його старі записи лишаються в базі витрат. Каскадне очищення (подія/saga) в межах цієї роботи не реалізовано.
 
+## Observability (ЛР6): OpenTelemetry, Jaeger, Prometheus, Grafana
+
+```mermaid
+flowchart LR
+    Client([Клієнт / Bruno])
+    subgraph App[Мікросервіси + OpenTelemetry Java agent]
+        ES[Expense Service<br/>REST / JSON-RPC]
+        US[User Service<br/>REST + gRPC]
+    end
+    EDB[(expenses DB)]
+    UDB[(users DB)]
+    OC[OTel Collector<br/>OTLP :4317 / :4318]
+    J[Jaeger UI :16686]
+    P[Prometheus :9091]
+    G[Grafana :3000<br/>provisioning]
+
+    Client -- "HTTP (+ traceparent)" --> ES
+    ES -- "gRPC + metadata traceparent" --> US
+    ES --> EDB
+    US --> UDB
+    ES -- "OTLP: traces, metrics" --> OC
+    US -- "OTLP: traces, metrics" --> OC
+    OC -- "traces (OTLP)" --> J
+    OC -- "metrics :8889" --> P
+    P --> G
+    J --> G
+```
+
+### Як влаштовано
+
+| Що | Реалізація |
+|----|------------|
+| Ініціалізація OTel (аналог `telemetry.py`) | **OpenTelemetry Java agent** `2.10.0` (`-javaagent` у Dockerfile). Він створює `TracerProvider` + `BatchSpanProcessor` + OTLP span exporter, `MeterProvider` + `PeriodicExportingMetricReader` + OTLP metric exporter і ресурс `service.name` зі змінних `OTEL_*` у `docker-compose.yaml`. Jar агента кладе в `target/otel/` `maven-dependency-plugin` |
+| Автоінструментування | Spring MVC (серверні HTTP-спани), gRPC клієнт і сервер, JDBC / Hibernate, JVM-метрики |
+| W3C Trace Context | `OTEL_PROPAGATORS=tracecontext,baggage`. Expense Service додає `traceparent` у **gRPC metadata** кожного виклику `ValidateToken` / `GetUser`; User Service продовжує той самий trace. Вхідний HTTP-заголовок `traceparent` від клієнта теж підхоплюється |
+| Бізнес-спани | `TelemetryConfig` (бін `Tracer` з `GlobalOpenTelemetry`), спани `ExpenseRecordService.create`, `AuthService.login`, `AuthService.register` з атрибутами (`expense.amount`, `expense.category_id`, `enduser.id`, `auth.result`…), атрибути `auth.token.valid` на gRPC-спанах |
+| Кастомні метрики | `ExpenseMetrics`, `UserMetrics` — OTel **Counter** і **Histogram** (таблиця нижче) |
+| JSON-логи | `logback-spring.xml` + `logstash-logback-encoder`; `TraceContextJsonProvider` (аналог `OTelTraceContextFilter`) додає `trace_id` і `span_id` у кожен рядок (`"0"` поза трасою) |
+| Collector | `monitoring/otel-collector/otel-collector-config.yaml`: OTLP → `otlp/jaeger` (traces), `prometheus` :8889 (metrics) |
+| Grafana Provisioning | `monitoring/grafana/provisioning/dashboards/dashboards.yaml` (provider), `monitoring/grafana/dashboards/expense-platform.json` (дашборд), `monitoring/grafana/provisioning/datasources/datasources.yaml` (Prometheus + Jaeger) — монтуються у `docker-compose.yaml` |
+
+> Експортер `jaeger` із шаблону завдання видалено з OTel Collector (v0.85+). Jaeger приймає OTLP напряму,
+> тому трасування йдуть через експортер `otlp/jaeger` на `jaeger:4317`.
+
+Без агента (тести, `mvn spring-boot:run`) `GlobalOpenTelemetry` — no-op: код працює, просто нічого не експортує.
+
+### Запуск і адреси
+
+```bash
+docker compose up --build -d
+docker compose ps    # + otel-collector, jaeger, prometheus, grafana
+```
+
+| Сервіс | URL |
+|--------|-----|
+| Jaeger UI | http://localhost:16686 |
+| Prometheus | http://localhost:9091 (порт хоста 9091, бо 9090 зайнятий gRPC User Service) |
+| Grafana | http://localhost:3000 (`admin` / `admin`, анонімний перегляд увімкнено); дашборд **Expense Platform — Observability (LR6)** відкривається як домашній |
+| Метрики Collector (сирі) | http://localhost:8889/metrics |
+
+### Перевірка наскрізного трасування
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8081/login -H 'Content-Type: application/json' \
+  -d '{"name":"admin","password":"Admin12345!"}' | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+
+# власний trace id у заголовку W3C traceparent: 00-<trace-id>-<parent-span-id>-01
+curl -s -X POST localhost:8080/record -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -H 'traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' \
+  -d '{"category_id": 1, "amount": 250.00}'
+```
+
+У Jaeger UI знайдіть trace `4bf92f3577b34da6a3ce929d0e0e4736` (поле *Trace ID* угорі). Дерево спанів:
+
+```
+expense-service  POST /record
+├─ expense-service  auth.AuthService/ValidateToken            (gRPC client)
+│  └─ user-service  auth.AuthService/ValidateToken            (gRPC server, той самий trace_id)
+│     └─ user-service  SELECT users                           (JDBC)
+└─ expense-service  ExpenseRecordService.create               (бізнес-спан)
+   ├─ expense-service  auth.AuthService/GetUser               (gRPC client)
+   │  └─ user-service  auth.AuthService/GetUser               (gRPC server)
+   │     └─ user-service  SELECT users
+   ├─ expense-service  SELECT categories
+   └─ expense-service  INSERT records
+```
+
+Той самий `trace_id` є в JSON-логах обох сервісів:
+
+```bash
+docker compose logs expense-service user-service | grep 4bf92f3577b34da6a3ce929d0e0e4736
+```
+
+```json
+{"@timestamp":"2026-12-09T17:40:12.345+01:00","@version":"1","message":"Expense record created record_id=7 user_id=1 category_id=1 amount=250.00","logger_name":"ua.kpi.expenses.expense.ExpenseRecordService","thread_name":"http-nio-8080-exec-3","level":"INFO","level_value":20000,"record_id":7,"user_id":1,"category_id":1,"amount":250.00,"service":"expense-service","trace_id":"4bf92f3577b34da6a3ce929d0e0e4736","span_id":"a1b2c3d4e5f60718"}
+```
+
+### Метрики
+
+Кастомні (OTel API → Collector → Prometheus):
+
+| OTel інструмент | Тип | Ім'я в Prometheus | Атрибути |
+|-----------------|-----|-------------------|----------|
+| `expense.records.created` | Counter | `expense_records_created_total` | `category_scope` (global / personal) |
+| `expense.record.amount` | Histogram | `expense_record_amount_bucket` / `_sum` / `_count` | `category_scope` |
+| `expense.records.deleted` | Counter | `expense_records_deleted_total` | — |
+| `expense.categories.created` | Counter | `expense_categories_created_total` | `category_scope` |
+| `users.registrations` | Counter | `users_registrations_total` | — |
+| `users.logins` | Counter | `users_logins_total` | `result` (success / failure) |
+| `users.login.duration` | Histogram, с | `users_login_duration_seconds_bucket` / `_sum` / `_count` | `result` |
+| `users.token.validations` | Counter | `users_token_validations_total` | `valid` |
+
+Технічні (агент): `http_server_request_duration_seconds_*`, `rpc_client_duration_milliseconds_*`,
+`rpc_server_duration_milliseconds_*`, `jvm_memory_used_bytes`, `jvm_cpu_recent_utilization_ratio` тощо.
+Мітка `job` = `service.name` (`user-service` / `expense-service`).
+
+Приклади PromQL:
+
+```promql
+sum by (category_scope) (rate(expense_records_created_total[5m]))
+histogram_quantile(0.95, sum by (le) (rate(expense_record_amount_bucket[5m])))
+histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_client_duration_milliseconds_bucket[5m])))
+```
+
+### Grafana Provisioning
+
+Дашборд зберігається як JSON у репозиторії й імпортується під час старту Grafana — нічого не потрібно клацати вручну.
+Щоб змінити дашборд: відредагуйте його в UI → *Share → Export → Save to file* → замініть
+`monitoring/grafana/dashboards/expense-platform.json` → `docker compose restart grafana`.
+
+```yaml
+# docker-compose.yaml (фрагмент)
+grafana:
+  volumes:
+    - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+    - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards/json_dashboards
+    - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+```
+
+Панелі: бізнес (кількість і сума витрат, p50/p95 сум, входи за результатом, тривалість входу, перевірки токенів) і технічні
+(HTTP RPS / p95 / 4xx-5xx, gRPC Expense → User p95, gRPC-сервер за статусом, JVM heap / CPU). Посилання на Jaeger — у шапці.
+
 ## REST API
 
 ### User Service (`:8081`)
@@ -264,8 +409,8 @@ mvn -pl expense-service -am verify
 
 | Модуль | Тести |
 |--------|-------|
-| user-service | `PasswordHashingTest`, `JwtServiceTest`, `HealthControllerUnitTest` (модульні); `AuthApiTest`, `UserRbacTest`, `HealthControllerTest` (REST end-to-end); **`AuthGrpcTest`** — справжній gRPC-канал: ValidateToken, GetUser, interceptor (`UNAUTHENTICATED`, `PERMISSION_DENIED`) |
-| expense-service | `TokenAuthenticationFilterTest`, `UserServiceClientTest`, `HealthControllerUnitTest` (модульні, без БД); `CategoryApiTest`, `RecordApiTest`, `RbacTest`, `AuthenticationTest`, **`JsonRpcTest`** (single, batch, notification, усі коди помилок), `HealthControllerTest` |
+| user-service | `UserMetricsTest`, `TraceContextJsonProviderTest` (OTel SDK in-memory); `PasswordHashingTest`, `JwtServiceTest`, `HealthControllerUnitTest` (модульні); `AuthApiTest`, `UserRbacTest`, `HealthControllerTest` (REST end-to-end); **`AuthGrpcTest`** — справжній gRPC-канал: ValidateToken, GetUser, interceptor (`UNAUTHENTICATED`, `PERMISSION_DENIED`) |
+| expense-service | `ExpenseMetricsTest`, `TraceContextJsonProviderTest` (OTel SDK in-memory); `TokenAuthenticationFilterTest`, `UserServiceClientTest`, `HealthControllerUnitTest` (модульні, без БД); `CategoryApiTest`, `RecordApiTest`, `RbacTest`, `AuthenticationTest`, **`JsonRpcTest`** (single, batch, notification, усі коди помилок), `HealthControllerTest` |
 
 Для Expense Service User Service підміняє `FakeUserService` — справжній gRPC-сервер у тесті, який перевіряє, що токен
 передається в metadata. Тому тести кожного сервісу незалежні один від одного. Жодних Mockito-моків (сумісно з новими JDK).
@@ -294,12 +439,19 @@ gRPC-запити посилаються на `../proto/auth.proto`; серве�
 ├── proto/auth.proto                 # gRPC-контракт
 ├── contract/                        # генерація stubs (protobuf-maven-plugin)
 ├── user-service/                    # REST :8081 + gRPC :9090, БД users
-│   └── src/main/java/ua/kpi/users/{auth,user,security,grpc,common,health}
+│   └── src/main/java/ua/kpi/users/{auth,user,security,grpc,common,health,observability}
 ├── expense-service/                 # REST + JSON-RPC :8080, БД expenses
-│   └── src/main/java/ua/kpi/expenses/{category,expense,client,security,rpc,common,health}
+│   └── src/main/java/ua/kpi/expenses/{category,expense,client,security,rpc,common,health,observability}
 ├── bruno_collection/
 ├── config/checkstyle.xml
-├── docker-compose.yaml              # 2 × PostgreSQL + 2 сервіси
+├── monitoring/
+│   ├── otel-collector/otel-collector-config.yaml
+│   ├── prometheus/prometheus.yml
+│   └── grafana/
+│       ├── provisioning/dashboards/dashboards.yaml
+│       ├── provisioning/datasources/datasources.yaml
+│       └── dashboards/expense-platform.json
+├── docker-compose.yaml              # 2 × PostgreSQL + 2 сервіси + otel-collector, jaeger, prometheus, grafana
 ├── .github/workflows/ci.yml
 └── pom.xml                          # агрегатор: contract, user-service, expense-service
 ```
@@ -312,3 +464,5 @@ gRPC-запити посилаються на `../proto/auth.proto`; серве�
    (PostgreSQL через Testcontainers); звіти Surefire завантажуються як artifact.
 2. **docker**: `docker compose config`, збірка образів, запуск усього стеку, smoke-тест: login адміна в User Service ->
    `GET /category` і JSON-RPC batch в Expense Service з тим самим токеном -> 401 без токена.
+   Далі перевірка observability: у Jaeger є trace `GET /category` зі спанами **обох** сервісів, у Prometheus —
+   метрика `users_logins_total`, у Grafana — дашборд з provisioning, у логах Expense Service — JSON із `trace_id`.

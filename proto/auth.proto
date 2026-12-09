@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package auth;
+
+option java_multiple_files = true;
+option java_package = "ua.kpi.grpc.auth";
+option java_outer_classname = "AuthProto";
+
+// Implemented by User Service, called by Expense Service.
+service AuthService {
+  // Validates an access token (token is passed in the request body). Public method.
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+
+  // Checks that a user exists and returns the user's role.
+  // Requires "authorization: Bearer <jwt>" in gRPC metadata and role user or admin.
+  rpc GetUser (GetUserRequest) returns (GetUserResponse);
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool is_valid = 1;
+  string user_id = 2;
+  repeated string roles = 3;
+}
+
+message GetUserRequest {
+  int64 user_id = 1;
+}
+
+message GetUserResponse {
+  bool exists = 1;
+  int64 user_id = 2;
+  string name = 3;
+  string role = 4;
+}

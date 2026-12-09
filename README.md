@@ -1,205 +1,171 @@
-# expense-app
+# Expense App — лабораторні роботи №1–5
 
 Технології розроблення серверних компонентів, КПІ ім. Ігоря Сікорського.
 
-Веб-застосунок обліку витрат на **Java 21 + Spring Boot 3** з PostgreSQL.
+Облік витрат на **Java 21 + Spring Boot 3**. У ЛР5 моноліт розділено на два мікросервіси, які
+спілкуються синхронно через **gRPC**; зовнішнє API доповнено **JSON-RPC 2.0**.
 
 | ЛР | Зміст |
 |----|-------|
-| 1 | Liveness/Readiness, Docker, Docker Compose, CI (GitHub Actions) |
-| 2 | RESTful API для User / Category / Record (in-memory), колекція Bruno |
-| 3 | PostgreSQL, ORM (JPA/Hibernate), міграції (Flyway), валідація, індивідуальне завдання |
-| 4 | Аутентифікація JWT, паролі Argon2id, рольова модель RBAC (user / auditor / admin), тести та CI |
+| 1 | Liveness/Readiness, Docker, Docker Compose, CI |
+| 2 | REST API (User / Category / Record), колекція Bruno |
+| 3 | PostgreSQL, JPA/Hibernate, Flyway, валідація, варіант 2 (персональні та глобальні категорії) |
+| 4 | JWT, Argon2id, RBAC (user / auditor / admin) |
+| 5 | Два мікросервіси, gRPC (+ RBAC-interceptor), JSON-RPC 2.0 (+ batch), окремі БД, колекція Bruno для REST / JSON-RPC / gRPC |
 
-## Розрахунок варіанта індивідуального завдання (ЛР3)
+## Архітектура
 
-Формула: **V = (N % 3) + 1**, де N — порядковий номер студента у списку групи
-(залікової книжки немає).
+```mermaid
+flowchart LR
+    Client([Клієнт / Bruno])
+    subgraph US[User Service]
+        UR[REST :8081<br/>/register /login /users /user]
+        UG[gRPC :9090<br/>AuthService + RBAC interceptor]
+    end
+    subgraph ES[Expense Service]
+        ER[REST :8080<br/>/category /record]
+        EJ[JSON-RPC :8080/rpc]
+    end
+    UDB[(PostgreSQL<br/>users)]
+    EDB[(PostgreSQL<br/>expenses)]
 
-- N = 25
-- 25 % 3 = 1 (25 = 3·8 + 1)
-- **V = 1 + 1 = 2**
-
-Варіант 2 — **«Персональні та глобальні категорії»**:
-глобальні категорії (`user_id = NULL`) видимі всім; персональні містять `user_id` і доступні
-для перегляду та вибору лише їхньому власнику.
-
-### Як варіант реалізовано
-
-| Вимога | Реалізація |
-|--------|-----------|
-| Глобальна категорія | `POST /category` без `user_id` → `user_id = NULL` у БД |
-| Персональна категорія | `POST /category` з `user_id` → категорія належить користувачу (404, якщо користувача немає) |
-| Перегляд | `GET /category` — лише глобальні; `GET /category?user_id=X` — глобальні + персональні користувача X |
-| Вибір у витраті | `POST /record`: якщо категорія персональна й належить іншому користувачу → `403 Forbidden` (`{"error":"forbidden", ...}`) |
-| Каскад | видалення користувача видаляє його персональні категорії та записи (`ON DELETE CASCADE`) |
-
-Seed-міграція додає три глобальні категорії: `Food`, `Transport`, `Entertainment`.
-
-## Стек
-
-| Компонент | Інструмент |
-|-----------|------------|
-| Мова / фреймворк | Java 21, Spring Boot 3.3.5 |
-| БД | PostgreSQL 16 |
-| ORM | Spring Data JPA (Hibernate), зв'язки `@ManyToOne` + `@OnDelete(CASCADE)` |
-| Міграції | Flyway (`src/main/resources/db/migration`) |
-| Автентифікація | Spring Security (stateless), Access JWT (HS256, Nimbus) |
-| Паролі | Argon2id (`Argon2PasswordEncoder`, Bouncy Castle) |
-| Авторизація | RBAC: ролі `user`, `auditor`, `admin` |
-| Валідація | Jakarta Bean Validation (DTO та сутності), єдиний формат помилок |
-| Лінтер | Checkstyle (`config/checkstyle.xml`) |
-| Тести | JUnit 5, MockMvc, Testcontainers (PostgreSQL) |
-| Контейнеризація | Docker (multi-stage), Docker Compose |
-| CI | GitHub Actions |
-| Тестування API | Bruno (`bruno_collection/`) |
-
-## База даних і міграції
-
-Схема керується лише міграціями Flyway; Hibernate працює в режимі `ddl-auto=validate`
-(застосунок не запуститься, якщо сутності не відповідають схемі). Міграції застосовуються
-автоматично при старті застосунку.
-
-| Файл | Зміст |
-|------|-------|
-| `V1__create_base_schema.sql` | таблиці `users`, `categories`, `records`, зовнішні ключі з `ON DELETE CASCADE`, індекси |
-| `V2__add_category_owner.sql` | `categories.user_id` (NULL = глобальна категорія) — варіант 2 |
-| `V3__seed_global_categories.sql` | початкові глобальні категорії |
-| `V4__add_authentication.sql` | `users.password_hash`, `users.role`, унікальне ім'я (без урахування регістру); наявні користувачі отримують роль `user` і невалідний хеш (`!`) — вони не можуть увійти, поки не зареєструються заново |
-
-Дані зберігаються у docker-volume `pgdata` і переживають перезапуск контейнерів.
-
-## Валідація
-
-- Вхідні JSON-схеми (DTO): `CreateUserRequest`, `CreateCategoryRequest`, `CreateRecordRequest`
-  (`name` не порожнє й ≤ 100 символів, `amount` > 0 і ≤ 2 знаки після коми, `user_id`/`category_id` > 0, ...).
-- Відповіді API формуються окремими DTO (`UserResponse`, `CategoryResponse`, `ExpenseRecordResponse`) —
-  JPA-сутності назовні не виходять.
-- Сутності JPA також мають обмеження (`@NotBlank`, `@NotNull`, `@Positive`, `@Size`), а в БД —
-  `NOT NULL`, `CHECK (amount > 0)`, зовнішні ключі.
-- Усі помилки — HTTP 400 у форматі `{"error": "invalid_request", "message": "..."}`;
-  некоректний JSON, нечисловий параметр чи id теж дають 400.
-
-## Автентифікація та безпека (ЛР4)
-
-### Реєстрація та вхід
-
-**Windows PowerShell** (`curl` там — псевдонім `Invoke-WebRequest`, а лапки в JSON для `curl.exe` ламаються,
-тому використовуйте `Invoke-RestMethod`):
-
-```powershell
-$base = "http://localhost:8080"
-$cred = @{ name = "olena"; password = "Passw0rd!123" } | ConvertTo-Json
-
-# 1. реєстрація (роль за замовчуванням: user)
-Invoke-RestMethod -Method Post -Uri "$base/register" -ContentType "application/json" -Body $cred
-
-# 2. вхід -> Access JWT
-$token = (Invoke-RestMethod -Method Post -Uri "$base/login" -ContentType "application/json" -Body $cred).access_token
-
-# 3. запити до API з токеном
-Invoke-RestMethod -Uri "$base/category" -Headers @{ Authorization = "Bearer $token" }
+    Client -- "register / login" --> UR
+    Client -- "REST + Bearer JWT" --> ER
+    Client -- "JSON-RPC + Bearer JWT" --> EJ
+    ER -- "gRPC: ValidateToken, GetUser" --> UG
+    EJ -- "gRPC: ValidateToken, GetUser" --> UG
+    UR --> UDB
+    UG --> UDB
+    ER --> EDB
+    EJ --> EDB
 ```
 
-**Linux / macOS (bash):**
+| Сервіс | Відповідальність | Порти | БД |
+|--------|------------------|-------|----|
+| **user-service** | користувачі, реєстрація/вхід, видача та перевірка JWT, ролі; gRPC `AuthService` | REST `8081`, gRPC `9090` | `users` (PostgreSQL, порт хоста `5432`) |
+| **expense-service** | категорії та витрати; **не знає JWT-секрету**, автентифікує запити через gRPC до User Service | REST + JSON-RPC `8080` | `expenses` (PostgreSQL, порт хоста `5433`) |
+| **contract** | `proto/auth.proto` та згенеровані gRPC-stubs, спільні для обох сервісів | — | — |
 
-```bash
-curl -X POST localhost:8080/register -H 'Content-Type: application/json' -d '{"name":"olena","password":"Passw0rd!123"}'
-curl -X POST localhost:8080/login    -H 'Content-Type: application/json' -d '{"name":"olena","password":"Passw0rd!123"}'
-# {"access_token":"eyJ...","token_type":"Bearer","expires_in":3600}
-curl localhost:8080/category -H "Authorization: Bearer <access_token>"   # підставте справжній токен
+Кожен сервіс має **власну базу даних** і власні міграції Flyway. Між БД немає зовнішніх ключів:
+`user_id` у `categories` і `records` — це лише ідентифікатор користувача з User Service.
+
+### Як працює запит `POST /record`
+
+```mermaid
+sequenceDiagram
+    participant C as Клієнт
+    participant E as Expense Service
+    participant U as User Service (gRPC)
+    C->>E: POST /record + Authorization: Bearer JWT
+    E->>U: ValidateToken(token)
+    U-->>E: is_valid, user_id, roles
+    Note over E: перевірка ролі та володіння даними
+    E->>U: GetUser(user_id) + metadata authorization: Bearer JWT
+    Note over U: RBAC interceptor: токен і роль (user/admin)
+    U-->>E: exists, role
+    E-->>C: 201 Created
 ```
 
-| Ендпоінт | Опис | Коди |
-|----------|------|------|
-| `POST /register` | `{"name","password"}`; ім'я унікальне (без урахування регістру), пароль 8–128 символів | 201 / 400 / 409 |
-| `POST /login` | `{"name","password"}` -> `{"access_token","token_type","expires_in"}` | 200 / 400 / 401 |
+## gRPC-контракт (`proto/auth.proto`)
 
-### Зберігання паролів
-
-Паролі хешуються **Argon2id** (`Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()`) з випадковою сіллю;
-у БД лежить лише хеш (`users.password_hash`), у відповідях API його немає. Під час входу для неіснуючого
-логіна виконується фіктивна перевірка хешу, щоб час відповіді не видавав, які логіни існують.
-
-### JWT
-
-- Алгоритм HS256, секрет з змінної `JWT_SECRET_KEY` (мінімум 32 символи, застосунок не стартує з коротшим).
-- Claims: `sub` (id користувача), `name`, `roles` (наприклад `["admin"]`), `iat`, `exp`, `iss`.
-- Час життя: `JWT_TTL_MINUTES` (за замовчуванням 60).
-- Відсутній, пошкоджений, підроблений чи прострочений токен -> **401 Unauthorized**
-  `{"error":"unauthorized","message":"..."}` із заголовком `WWW-Authenticate: Bearer`.
-- Роль береться з токена, тому після зміни ролі користувач має увійти знову, щоб отримати новий токен.
-
-### Рольова модель та матриця доступів
-
-| Ресурс / Дія | Ендпоінт | user | auditor | admin |
-|--------------|----------|------|---------|-------|
-| Реєстрація та логін | `POST /register`, `POST /login` | публічний | публічний | публічний |
-| Системний стан | `GET /healthz/live`, `GET /healthz/ready` | публічний | публічний | публічний |
-| Профіль | `GET /user/{id}` | лише свій (чужий — 404) | будь-який | будь-який |
-| Список користувачів | `GET /users` | 403 | читання | повний доступ |
-| Видалення користувачів, зміна ролей | `DELETE /user/{id}`, `PUT /user/{id}/role` | 403 | 403 | повний доступ |
-| Створення витрати | `POST /record` | свої (для чужого user_id — 404) | 403 | повний доступ |
-| Перегляд витрати | `GET /record/{id}` | лише свої (чужі — 404) | будь-які | будь-які |
-| Видалення витрати | `DELETE /record/{id}` | лише свої (чужі — 404) | 403 | будь-які |
-| Фільтрація витрат | `GET /record?user_id=X&category_id=Y` | лише за своїм user_id (чужий — 404) | усі користувачі | усі користувачі |
-| Перегляд категорій | `GET /category[?user_id=X]` | глобальні + свої | глобальні; з `user_id` — ще персональні цього користувача | так само |
-| Глобальні категорії | `POST /category/global`, `DELETE /category/{id}` | 403 | 403 | створення / видалення |
-| Персональні категорії | `POST /category`, `DELETE /category/{id}` | свої (чужі — 404) | 403 | будь-які |
-
-Правила: недостатньо прав (роль не підходить) -> **403** `{"error":"forbidden","message":"Access denied: insufficient privileges"}`;
-чужі дані для ролі `user` -> **404** `{"error":"not_found",...}`. Грубі перевірки ролей описано в
-`SecurityConfig` (до виконання контролера), перевірки володіння — у сервісах.
-
-Перший адміністратор створюється при старті застосунку зі змінних `ADMIN_NAME` / `ADMIN_PASSWORD`
-(у `docker-compose.yaml` за замовчуванням `admin` / `Admin12345!` — **змініть поза локальною розробкою**).
-Далі адміністратор може призначати ролі: `PUT /user/{id}/role` з тілом `{"role": "auditor"}`.
-
-## REST API
-
-Усі тіла запитів і відповідей — JSON; помилки мають формат `{"error": "...", "message": "..."}`.
-Усі ендпоінти, окрім `/register`, `/login` і `/healthz/*`, потребують заголовка `Authorization: Bearer <token>`.
-
-| Метод | Маршрут | Опис | Коди |
-|-------|---------|------|------|
-| POST | `/register` | реєстрація | 201 / 400 / 409 |
-| POST | `/login` | вхід, видача JWT | 200 / 400 / 401 |
-| GET | `/users` | список користувачів (auditor, admin) | 200 / 401 / 403 |
-| GET | `/user/{user_id}` | профіль | 200 / 401 / 404 |
-| PUT | `/user/{user_id}/role` | змінити роль (admin) | 200 / 400 / 403 / 404 |
-| DELETE | `/user/{user_id}` | видалити користувача з категоріями та записами (admin) | 204 / 403 / 404 |
-| GET | `/category[?user_id=X]` | видимі категорії | 200 / 400 / 404 |
-| POST | `/category/global` | глобальна категорія (admin) | 201 / 400 / 403 |
-| POST | `/category` | персональна категорія (`user_id` необов'язковий, за замовчуванням — викликач) | 201 / 400 / 403 / 404 |
-| DELETE | `/category/{category_id}` | видалити категорію (разом із записами) | 204 / 403 / 404 |
-| POST | `/record` | створити витрату (`user_id` необов'язковий) | 201 / 400 / 403 / 404 |
-| GET | `/record/{record_id}` | витрата за id | 200 / 404 |
-| DELETE | `/record/{record_id}` | видалити витрату | 204 / 403 / 404 |
-| GET | `/record?user_id=X&category_id=Y` | фільтрація (потрібен хоча б один параметр) | 200 / 400 / 404 |
-| GET | `/healthz/live` | liveness (публічний) | 200 |
-| GET | `/healthz/ready` | readiness, перевіряє БД (публічний) | 200 / 503 |
-
-### Моделі
-
-```json
-// User (password_hash ніколи не повертається)
-{ "id": 1, "name": "olena", "role": "user" }
-
-// Category (user_id = null для глобальної)
-{ "id": 4, "name": "Secret hobby", "user_id": 1 }
-
-// Record
-{ "id": 1, "user_id": 1, "category_id": 1, "created_at": "2026-11-28T10:00:00Z", "amount": 249.99 }
-```
-
-`GET /record` без `user_id` і `category_id` повертає 400:
-
-```json
-{
-  "error": "invalid_request",
-  "message": "At least one query parameter ('user_id' or 'category_id') is required for filtration"
+```proto
+service AuthService {
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);  // публічний, токен у тілі
+  rpc GetUser (GetUserRequest) returns (GetUserResponse);                    // токен у metadata, ролі user/admin
 }
 ```
+
+Stubs генерує Maven (модуль `contract`, `protobuf-maven-plugin`) під час збірки — окремої команди не потрібно.
+У User Service увімкнено **gRPC server reflection**, тому клієнти (Bruno, `grpcurl`) можуть читати контракт без файлу.
+
+| Метод | Хто викликає | Правила |
+|-------|--------------|---------|
+| `ValidateToken` | Expense Service для кожного HTTP-запиту | публічний; `is_valid = false` для зіпсованого/простроченого токена **і для токена видаленого користувача** |
+| `GetUser` | Expense Service при створенні витрат/категорій | токен у metadata `authorization: Bearer <jwt>`; дозволено ролям `user`, `admin`; `user` може питати лише про себе |
+
+### gRPC-interceptor авторизації (`RbacServerInterceptor`)
+
+Таблиця «метод → дозволені ролі» (`GrpcServerLifecycle.METHOD_ROLES`):
+
+```java
+Map.of("auth.AuthService/GetUser", Set.of("user", "admin"));   // ValidateToken відсутній = публічний
+```
+
+Interceptor читає `authorization` з metadata, перевіряє підпис і термін токена, звіряє роль із таблицею:
+
+| Ситуація | gRPC-статус |
+|----------|-------------|
+| немає токена в metadata / токен невалідний або прострочений | `UNAUTHENTICATED` |
+| токен валідний, але роль не дозволена (наприклад, `auditor`) | `PERMISSION_DENIED` |
+
+Помилки gRPC Expense Service перетворює на HTTP: `UNAUTHENTICATED` → 401, `PERMISSION_DENIED` → 403,
+`UNAVAILABLE` / `DEADLINE_EXCEEDED` (User Service недоступний) → **503** `{"error":"service_unavailable"}`.
+Усі gRPC-виклики мають таймаут (за замовчуванням 3 с).
+
+## JSON-RPC 2.0 (`POST /rpc`, Expense Service)
+
+Автентифікація така сама, як для REST: `Authorization: Bearer <jwt>`. Ті самі сервіси й **ті самі правила ролей**.
+
+| Метод | Параметри (за іменем) | Результат |
+|-------|-----------------------|-----------|
+| `create_record` | `category_id`, `amount`, `user_id?`, `created_at?` | `{"record_id": 101, "status": "created"}` |
+| `get_record` | `record_id` | об'єкт запису |
+| `list_records` | `user_id?`, `category_id?` (хоча б один) | масив записів |
+| `delete_record` | `record_id` | `{"record_id": 101, "status": "deleted"}` |
+| `list_categories` | `user_id?` | масив категорій |
+| `create_category` | `name`, `user_id?` | об'єкт категорії |
+
+Приклад запиту та відповіді:
+
+```json
+{"jsonrpc": "2.0", "method": "create_record", "params": {"user_id": 1, "category_id": 3, "amount": 100.50}, "id": 1}
+```
+```json
+{"jsonrpc": "2.0", "result": {"record_id": 101, "status": "created"}, "id": 1}
+```
+
+**Batch** — масив запитів, повертається масив відповідей (одна на кожен запит з `id`):
+
+```json
+[
+  {"jsonrpc": "2.0", "method": "create_record", "params": {"category_id": 3, "amount": 5}, "id": 1},
+  {"jsonrpc": "2.0", "method": "list_categories", "params": {}, "id": 2},
+  {"jsonrpc": "2.0", "method": "unknown", "params": {}, "id": "three"}
+]
+```
+
+**Notification** — запит без `id`: виконується, але відповіді немає (запит із самих notifications → `204 No Content`).
+
+| Код | Значення |
+|-----|----------|
+| `-32700` | Parse error (некоректний JSON) |
+| `-32600` | Invalid Request (немає `jsonrpc: "2.0"`, `method` не рядок, порожній batch, не об'єкт у batch) |
+| `-32601` | Method not found |
+| `-32602` | Invalid params (валідація; подробиці в `error.data`) |
+| `-32603` | Internal error |
+| `-32001` / `-32002` / `-32003` / `-32004` | unauthorized / service unavailable / forbidden / not found (застосункові) |
+
+Помилки JSON-RPC повертаються всередині відповіді з HTTP 200. HTTP 401 означає, що токена немає або він недійсний.
+
+## Безпека та ролі
+
+Реєстрація та вхід — у User Service (`POST /register`, `POST /login`, JWT HS256, паролі Argon2id).
+JWT підписує **лише User Service**; Expense Service перевіряє токен через gRPC.
+
+| Дія | user | auditor | admin |
+|-----|------|---------|-------|
+| `GET /users`, профіль будь-якого користувача | 403 / лише свій (чужий 404) | читання | повний доступ |
+| Видалення користувачів, зміна ролей (`DELETE /user/{id}`, `PUT /user/{id}/role`) | 403 | 403 | повний доступ |
+| Глобальні категорії: створення/видалення | 403 | 403 | повний доступ |
+| Персональні категорії: створення/видалення | свої (чужі 404) | 403 | будь-які |
+| Перегляд категорій | глобальні + свої | глобальні; з `user_id` — ще персональні цього користувача | так само |
+| Витрати: створення | свої | 403 | будь-які |
+| Витрати: перегляд / фільтрація | лише свої (чужі 404) | усі | усі |
+| Витрати: видалення | лише свої (чужі 404) | 403 | будь-які |
+
+403 — недостатньо прав (`{"error":"forbidden"}`); 404 — чужі дані для ролі `user`; 401 — немає/недійсний токен.
+Перший адміністратор створюється User Service зі змінних `ADMIN_NAME` / `ADMIN_PASSWORD`
+(за замовчуванням `admin` / `Admin12345!` — **змініть поза локальною розробкою**).
 
 ## Запуск через Docker Compose
 
@@ -208,141 +174,141 @@ curl localhost:8080/category -H "Authorization: Bearer <access_token>"   # пі�
 ```bash
 git clone https://github.com/yakubinoleksandr/TSC.git
 docker compose up --build -d
+docker compose ps        # user-db, expense-db, user-service, expense-service — healthy
 ```
 
-Compose піднімає два контейнери: `db` (PostgreSQL 16) і `app`. Застосунок стартує після того,
-як БД стане `healthy`, і сам застосовує міграції.
-
-Параметри підключення задаються змінними середовища (значення за замовчуванням — у
-`docker-compose.yaml`, приклад — у `.env.example`; скопіюйте його в `.env`, щоб змінити):
+Compose піднімає чотири контейнери: дві бази PostgreSQL і два сервіси. `expense-service` стартує після того,
+як `user-service` стане `healthy`. Параметри — у `.env` (приклад: `.env.example`):
 
 | Змінна | За замовчуванням |
 |--------|------------------|
-| `POSTGRES_DB` | `expenses` |
-| `POSTGRES_USER` | `expenses` |
-| `POSTGRES_PASSWORD` | `expenses` |
-| `DB_PORT` | `5432` |
-| `APP_PORT` | `8080` |
-| `JWT_SECRET_KEY` | `dev-only-insecure-secret-change-me-0123456789` (**змініть**, ≥ 32 символи) |
+| `JWT_SECRET_KEY` | `dev-only-insecure-secret-change-me-0123456789` (**змініть**, ≥ 32 символи; потрібен лише User Service) |
 | `JWT_TTL_MINUTES` | `60` |
-| `ADMIN_NAME` | `admin` |
-| `ADMIN_PASSWORD` | `Admin12345!` (**змініть**) |
+| `ADMIN_NAME` / `ADMIN_PASSWORD` | `admin` / `Admin12345!` |
+| `USER_SERVICE_PORT` / `USER_GRPC_PORT` / `EXPENSE_SERVICE_PORT` | `8081` / `9090` / `8080` |
+| `USER_DB_*` / `EXPENSE_DB_*` | `users` / `expenses` (імена, користувачі, паролі); порти `5432` / `5433` |
 
-Перевірка:
+> Якщо ви раніше запускали версію з однією базою (ЛР1–4), виконайте `docker compose down -v` — тепер дві окремі бази й нові томи.
 
-```bash
-curl http://localhost:8080/healthz/ready     # {"status":"ready","database":"connected",...}
-curl -i http://localhost:8080/category       # 401: без токена доступу немає
-docker compose ps                            # обидва сервіси мають бути healthy
-```
-
-Перевірка збереження даних між перезапусками:
-
-```bash
-docker compose restart app     # дані лишаються
-docker compose down            # дані лишаються (volume pgdata)
-docker compose down -v         # видаляє volume, база стане порожньою
-```
-
-### Windows PowerShell
-
-Використовуйте `Invoke-RestMethod` (див. приклад у розділі «Реєстрація та вхід»). Для швидкої перевірки:
+Перевірка (PowerShell):
 
 ```powershell
-Invoke-RestMethod http://localhost:8080/healthz/ready
+Invoke-RestMethod http://localhost:8081/healthz/ready     # User Service
+Invoke-RestMethod http://localhost:8080/healthz/ready     # Expense Service
+
+$base = "http://localhost:8081"
+$cred = @{ name = "admin"; password = "Admin12345!" } | ConvertTo-Json
+$token = (Invoke-RestMethod -Method Post -Uri "$base/login" -ContentType "application/json" -Body $cred).access_token
+$h = @{ Authorization = "Bearer $token" }
+
+Invoke-RestMethod -Uri "http://localhost:8080/category" -Headers $h            # REST (Expense Service)
+$rpc = '[{"jsonrpc":"2.0","method":"list_categories","params":{},"id":1}]'
+Invoke-RestMethod -Method Post -Uri "http://localhost:8080/rpc" -Headers $h -ContentType "application/json" -Body $rpc
 ```
 
-Якщо потрібен саме `curl`, викликайте `curl.exe` і передавайте JSON через файл, щоб уникнути проблем з лапками:
-
-```powershell
-'{"name":"olena","password":"Passw0rd!123"}' | Set-Content body.json -Encoding ascii
-curl.exe -X POST localhost:8080/login -H "Content-Type: application/json" -d "@body.json"
-```
-
-## Локальна розробка без контейнера застосунку
-
-Потрібно: JDK 21, Maven 3.9+, Docker (для БД і тестів).
+bash:
 
 ```bash
-docker compose up -d db      # лише PostgreSQL на localhost:5432
-mvn spring-boot:run          # застосунок на :8080
-mvn verify                   # Checkstyle + тести (Testcontainers) + збірка jar
-mvn checkstyle:check         # лише лінтер
+TOKEN=$(curl -s -X POST localhost:8081/login -H 'Content-Type: application/json' \
+  -d '{"name":"admin","password":"Admin12345!"}' | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+curl -s localhost:8080/category -H "Authorization: Bearer $TOKEN"
+curl -s -X POST localhost:8080/rpc -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"list_categories","params":{},"id":1}'
+grpcurl -plaintext -d '{"token":"'$TOKEN'"}' localhost:9090 auth.AuthService/ValidateToken
 ```
 
-Інтеграційні тести самі запускають одноразовий контейнер PostgreSQL (Testcontainers), тому для `mvn verify`
-Docker має бути запущений.
+> **Узгодженість даних між сервісами.** Видалення користувача в User Service **не видаляє** його категорії та витрати
+> в Expense Service (різні БД). Токен видаленого користувача одразу перестає працювати (`ValidateToken` перевіряє існування),
+> а його старі записи лишаються в базі витрат. Каскадне очищення (подія/saga) в межах цієї роботи не реалізовано.
 
-### Тести (JUnit 5)
+## REST API
 
-| Клас | Тип | Що перевіряє |
-|------|-----|--------------|
-| `PasswordHashingTest` | модульний | Argon2id: формат хешу, перевірка пароля, випадкова сіль |
-| `JwtServiceTest` | модульний | claims токена, термін дії, відхилення простроченого та підписаного чужим ключем |
-| `HealthControllerUnitTest` | модульний | заморожений годинник (`Clock.fixed`), readiness із замоканою БД (200 / 503) |
-| `AuthApiTest` | end-to-end | реєстрація, 409, валідація, login, 401 (немає / зламаний / прострочений / підроблений токен), хеш у БД |
-| `RbacTest` | end-to-end | матриця доступів: 403 для недостатньої ролі, 404 для чужих даних, auditor read-only, admin повний доступ |
-| `ResourceApiTest` | end-to-end | категорії, витрати, фільтрація, валідація, каскади |
-| `HealthControllerTest` | end-to-end | публічні `/healthz/*` |
+### User Service (`:8081`)
+
+| Метод | Маршрут | Опис | Коди |
+|-------|---------|------|------|
+| POST | `/register` | `{"name","password"}` | 201 / 400 / 409 |
+| POST | `/login` | -> `{"access_token","token_type","expires_in"}` | 200 / 400 / 401 |
+| GET | `/users` | список (auditor, admin) | 200 / 401 / 403 |
+| GET | `/user/{id}` | профіль | 200 / 401 / 404 |
+| PUT | `/user/{id}/role` | `{"role": "auditor"}` (admin) | 200 / 400 / 403 / 404 |
+| DELETE | `/user/{id}` | видалити користувача (admin) | 204 / 403 / 404 |
+| GET | `/healthz/live`, `/healthz/ready` | публічні | 200 / 503 |
+
+### Expense Service (`:8080`)
+
+| Метод | Маршрут | Опис | Коди |
+|-------|---------|------|------|
+| GET | `/category[?user_id=X]` | видимі категорії | 200 / 400 |
+| POST | `/category/global` | глобальна категорія (admin) | 201 / 400 / 403 |
+| POST | `/category` | персональна (`user_id` необов'язковий) | 201 / 400 / 403 / 404 |
+| DELETE | `/category/{id}` | видалити (з записами) | 204 / 403 / 404 |
+| POST | `/record` | створити витрату (`user_id` необов'язковий) | 201 / 400 / 403 / 404 |
+| GET | `/record/{id}` | витрата за id | 200 / 404 |
+| DELETE | `/record/{id}` | видалити витрату | 204 / 403 / 404 |
+| GET | `/record?user_id=X&category_id=Y` | фільтр (хоча б один параметр) | 200 / 400 / 404 |
+| POST | `/rpc` | JSON-RPC 2.0 (single / batch) | 200 / 204 / 401 |
+| GET | `/healthz/live`, `/healthz/ready` | публічні | 200 / 503 |
+
+Усі інші ендпоінти потребують `Authorization: Bearer <token>`. Помилки: `{"error": "...", "message": "..."}`.
+
+## Збірка та тести
+
+Потрібно: JDK 21, Maven 3.9+, Docker (для тестів — Testcontainers).
+
+```bash
+mvn verify                       # stubs з proto + Checkstyle + тести всіх модулів
+mvn -pl user-service -am verify  # лише User Service (і contract)
+mvn -pl expense-service -am verify
+```
+
+| Модуль | Тести |
+|--------|-------|
+| user-service | `PasswordHashingTest`, `JwtServiceTest`, `HealthControllerUnitTest` (модульні); `AuthApiTest`, `UserRbacTest`, `HealthControllerTest` (REST end-to-end); **`AuthGrpcTest`** — справжній gRPC-канал: ValidateToken, GetUser, interceptor (`UNAUTHENTICATED`, `PERMISSION_DENIED`) |
+| expense-service | `TokenAuthenticationFilterTest`, `UserServiceClientTest`, `HealthControllerUnitTest` (модульні, без БД); `CategoryApiTest`, `RecordApiTest`, `RbacTest`, `AuthenticationTest`, **`JsonRpcTest`** (single, batch, notification, усі коди помилок), `HealthControllerTest` |
+
+Для Expense Service User Service підміняє `FakeUserService` — справжній gRPC-сервер у тесті, який перевіряє, що токен
+передається в metadata. Тому тести кожного сервісу незалежні один від одного. Жодних Mockito-моків (сумісно з новими JDK).
 
 ## Колекція Bruno
 
-Колекція лежить у `bruno_collection/` у форматі OpenCollection YAML (потрібен Bruno 3.0+).
+`bruno_collection/` (OpenCollection YAML, Bruno 3.0+; змінні середовища `local`: `userServiceUrl`, `expenseServiceUrl`, `grpcUrl`).
 
-1. Встановіть [Bruno](https://www.usebruno.com/).
-2. `Open Collection` → оберіть папку `bruno_collection/`.
-3. У правому верхньому куті виберіть середовище **local** (`http://localhost:8080`);
-   для віддаленого сервера змініть `baseUrl` у середовищі **remote**.
-4. Запустіть застосунок (`docker compose up --build -d`) і виконайте колекцію через Runner
-   (`Run collection`). Порядок папок: Health → Auth → Users → Categories → Records →
-   Auditor and RBAC → Cleanup.
-5. У Auth запити самі реєструють двох користувачів (з унікальними іменами), логіняться як user,
-   другий користувач і admin; токени (`userToken`, `otherToken`, `adminToken`, `auditorToken`) та
-   ідентифікатори (`userId`, `otherUserId`, `categoryId`, `personalCategoryId`, `recordId`)
-   зберігаються у змінних автоматично й підставляються в заголовок `Authorization: Bearer ...`.
+1. `Open Collection` -> `bruno_collection/`; середовище **local**.
+2. Запустіть стек (`docker compose up --build -d`) і виконайте колекцію через Runner.
+3. Порядок папок: Health -> Auth -> Users -> Categories -> Records -> Auditor and RBAC -> **JSON-RPC** -> **gRPC** -> Cleanup.
+   Токени (`userToken`, `otherToken`, `adminToken`, `auditorToken`) та id зберігаються у змінні автоматично.
 
-Логін і пароль адміністратора лежать у змінних середовища `adminName` / `adminPassword`
-(за замовчуванням `admin` / `Admin12345!`, як у `docker-compose.yaml`); якщо змінили їх у `.env`,
-змініть і в Bruno.
+Папка **JSON-RPC**: `create_record`, `get_record`, `list_*`, `create_category`, **batch** (3 виклики),
+notification (204), batch із notification, parse error, invalid request, method not found, invalid params,
+порожній batch, `-32003` для auditor, запит без токена (401).
 
-Колекція покриває: реєстрацію, дубль (409), слабкий пароль (400), логін, неправильний пароль (401),
-запит без токена та з поганим токеном (401), 403 для кожної недозволеної дії, 404 для чужих даних,
-роль auditor (read-only) та повні права admin.
+Папка **gRPC**: `ValidateToken` (валідний / невалідний), `GetUser` (сам себе, без токена, auditor, admin, чужий користувач).
+gRPC-запити посилаються на `../proto/auth.proto`; сервер також підтримує reflection, тож у Bruno можна завантажити
+контракт з нього. Для gRPC-запитів у файлах описано очікуваний результат у розділі `docs`.
 
-## Структура проєкту
+## Структура репозиторію
 
 ```
 .
-├── .github/workflows/ci.yml
-├── bruno_collection/               # колекція Bruno
+├── proto/auth.proto                 # gRPC-контракт
+├── contract/                        # генерація stubs (protobuf-maven-plugin)
+├── user-service/                    # REST :8081 + gRPC :9090, БД users
+│   └── src/main/java/ua/kpi/users/{auth,user,security,grpc,common,health}
+├── expense-service/                 # REST + JSON-RPC :8080, БД expenses
+│   └── src/main/java/ua/kpi/expenses/{category,expense,client,security,rpc,common,health}
+├── bruno_collection/
 ├── config/checkstyle.xml
-├── src/main/java/ua/kpi/expenses/
-│   ├── Application.java, ClockConfig.java
-│   ├── health/                     # Liveness/Readiness
-│   ├── security/                   # SecurityConfig, JWT-конфігурація, 401/403, CurrentUser
-│   ├── auth/                       # /register, /login, JwtService, створення першого admin
-│   ├── user/                       # Entity, Role, Repository, Service, Controller, DTO
-│   ├── category/                   # те саме + логіка глобальних/персональних категорій
-│   ├── expense/                    # записи про витрати
-│   └── common/                     # винятки та ApiExceptionHandler
-├── src/main/resources/
-│   ├── application.properties
-│   └── db/migration/               # V1..V3 (Flyway)
-├── src/test/java/...               # інтеграційні тести (Testcontainers)
-├── Dockerfile
-├── docker-compose.yaml             # app + PostgreSQL 16
-├── .env.example
-└── pom.xml
+├── docker-compose.yaml              # 2 × PostgreSQL + 2 сервіси
+├── .github/workflows/ci.yml
+└── pom.xml                          # агрегатор: contract, user-service, expense-service
 ```
 
 ## CI
 
-`.github/workflows/ci.yml` на `push`/`pull_request` у `main`/`master`:
+`.github/workflows/ci.yml` на `push` / `pull_request` у `main` / `master`:
 
-1. **lint-and-test** (із сервісом PostgreSQL 16 у `services:`): Checkstyle, потім `mvn verify` —
-   модульні та end-to-end тести проти PostgreSQL із змінними середовища
-   `SPRING_DATASOURCE_URL/USERNAME/PASSWORD`, `JWT_SECRET_KEY` і `USE_EXTERNAL_DB=true`
-   (у цьому режимі Testcontainers не потрібен; локально без цієї змінної тести піднімають свій контейнер).
-   Звіти Surefire завантажуються як artifact.
-2. **docker** (після успішних тестів): `docker build`, `docker compose config`, smoke-тест повного стеку —
-   `docker compose up`, `/healthz/ready`, `POST /login` адміністратора, `GET /users` з токеном (200) і без нього (401).
+1. **build-and-test**: `mvn -B verify` — генерація gRPC-stubs, Checkstyle усіх модулів, модульні та end-to-end тести
+   (PostgreSQL через Testcontainers); звіти Surefire завантажуються як artifact.
+2. **docker**: `docker compose config`, збірка образів, запуск усього стеку, smoke-тест: login адміна в User Service ->
+   `GET /category` і JSON-RPC batch в Expense Service з тим самим токеном -> 401 без токена.

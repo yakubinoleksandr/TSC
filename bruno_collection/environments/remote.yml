@@ -1,0 +1,7 @@
+name: remote
+variables:
+  - name: baseUrl
+    value: https://your-server.example.com
+    enabled: true
+    secret: false
+    description: Base URL of the deployed application (replace with your own)

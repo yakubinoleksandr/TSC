@@ -1,11 +1,16 @@
 package ua.kpi.expenses.category;
 
+import static net.logstash.logback.argument.StructuredArguments.kv;
+
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ua.kpi.expenses.client.UserServiceClient;
 import ua.kpi.expenses.common.ForbiddenException;
 import ua.kpi.expenses.common.NotFoundException;
+import ua.kpi.expenses.observability.ExpenseMetrics;
 import ua.kpi.expenses.security.CurrentUser;
 import ua.kpi.expenses.security.Role;
 
@@ -15,18 +20,23 @@ import ua.kpi.expenses.security.Role;
 @Service
 public class CategoryService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CategoryService.class);
+
     private final CategoryRepository categories;
     private final UserServiceClient userService;
+    private final ExpenseMetrics metrics;
 
     /**
      * Creates the service.
      *
      * @param categories  category repository
      * @param userService gRPC client of the User Service (existence check of owners)
+     * @param metrics     business metrics
      */
-    public CategoryService(CategoryRepository categories, UserServiceClient userService) {
+    public CategoryService(CategoryRepository categories, UserServiceClient userService, ExpenseMetrics metrics) {
         this.categories = categories;
         this.userService = userService;
+        this.metrics = metrics;
     }
 
     /**
@@ -39,7 +49,10 @@ public class CategoryService {
     @Transactional
     public CategoryResponse createGlobal(CurrentUser actor, String name) {
         actor.requireAnyRole(Role.ADMIN);
-        return CategoryResponse.from(categories.save(new CategoryEntity(name.trim(), null)));
+        CategoryEntity saved = categories.save(new CategoryEntity(name.trim(), null));
+        metrics.categoryCreated(true);
+        LOG.info("Global category created {}", kv("category_id", saved.getId()));
+        return CategoryResponse.from(saved);
     }
 
     /**
@@ -61,7 +74,10 @@ public class CategoryService {
         if (ownerId != actor.id()) {
             userService.getUser(ownerId, actor.token()).orElseThrow(() -> userNotFound(ownerId));
         }
-        return CategoryResponse.from(categories.save(new CategoryEntity(name.trim(), ownerId)));
+        CategoryEntity saved = categories.save(new CategoryEntity(name.trim(), ownerId));
+        metrics.categoryCreated(false);
+        LOG.info("Personal category created {} {}", kv("category_id", saved.getId()), kv("user_id", ownerId));
+        return CategoryResponse.from(saved);
     }
 
     /**

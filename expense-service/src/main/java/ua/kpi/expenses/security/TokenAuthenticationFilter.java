@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,6 +29,7 @@ import ua.kpi.expenses.common.UnauthorizedException;
  */
 public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger LOG = LoggerFactory.getLogger(TokenAuthenticationFilter.class);
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final UserServiceClient userService;
@@ -57,9 +60,11 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
             try {
                 authenticate(token, userService.validateToken(token));
             } catch (ServiceUnavailableException ex) {
+                LOG.error("User Service is unavailable, request answered with 503");
                 writeError(response, HttpStatus.SERVICE_UNAVAILABLE, "service_unavailable", ex.getMessage());
                 return;
             } catch (UnauthorizedException ex) {
+                LOG.warn("Bearer token rejected by the User Service");
                 SecurityContextHolder.clearContext();
             }
         }
@@ -68,6 +73,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     private static void authenticate(String token, TokenInfo info) {
         if (!info.valid() || info.roles().isEmpty()) {
+            LOG.info("Request with an invalid or expired bearer token");
             return;
         }
         Role role;

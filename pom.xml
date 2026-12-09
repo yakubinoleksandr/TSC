@@ -32,6 +32,10 @@
     <bouncycastle.version>1.78.1</bouncycastle.version>
     <grpc.version>1.68.1</grpc.version>
     <protobuf.version>3.25.5</protobuf.version>
+    <!-- Observability (LR6): OpenTelemetry API/SDK, Java agent and JSON logging -->
+    <opentelemetry.version>1.44.1</opentelemetry.version>
+    <otel-agent.version>2.10.0</otel-agent.version>
+    <logstash-logback-encoder.version>8.0</logstash-logback-encoder.version>
   </properties>
 
   <dependencyManagement>
@@ -42,6 +46,18 @@
         <version>${grpc.version}</version>
         <type>pom</type>
         <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.opentelemetry</groupId>
+        <artifactId>opentelemetry-bom</artifactId>
+        <version>${opentelemetry.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>net.logstash.logback</groupId>
+        <artifactId>logstash-logback-encoder</artifactId>
+        <version>${logstash-logback-encoder.version}</version>
       </dependency>
       <dependency>
         <groupId>com.google.protobuf</groupId>

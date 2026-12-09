@@ -3,9 +3,13 @@ package ua.kpi.expenses.expense;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import ua.kpi.expenses.category.CategoryEntity;
 import ua.kpi.expenses.category.CategoryRepository;
 import ua.kpi.expenses.common.BadRequestException;
+import ua.kpi.expenses.common.ForbiddenException;
 import ua.kpi.expenses.common.NotFoundException;
+import ua.kpi.expenses.user.UserEntity;
 import ua.kpi.expenses.user.UserRepository;
 
 /**
@@ -21,9 +25,9 @@ public class ExpenseRecordService {
     /**
      * Creates the service.
      *
-     * @param records    record storage
-     * @param users      user storage (reference check)
-     * @param categories category storage (reference check)
+     * @param records    record repository
+     * @param users      user repository
+     * @param categories category repository
      */
     public ExpenseRecordService(ExpenseRecordRepository records, UserRepository users,
                                 CategoryRepository categories) {
@@ -33,20 +37,26 @@ public class ExpenseRecordService {
     }
 
     /**
-     * Creates a record after checking that the user and the category exist.
+     * Creates a record. The category must be global or personal to the same user.
      *
      * @param request record data
      * @return created record
      */
-    public ExpenseRecord create(CreateRecordRequest request) {
-        if (!users.existsById(request.userId())) {
-            throw new NotFoundException("User with id " + request.userId() + " not found");
-        }
-        if (!categories.existsById(request.categoryId())) {
-            throw new NotFoundException("Category with id " + request.categoryId() + " not found");
+    @Transactional
+    public ExpenseRecordResponse create(CreateRecordRequest request) {
+        UserEntity user = users.findById(request.userId())
+                .orElseThrow(() -> new NotFoundException("User with id " + request.userId() + " not found"));
+        CategoryEntity category = categories.findById(request.categoryId())
+                .orElseThrow(() -> new NotFoundException(
+                        "Category with id " + request.categoryId() + " not found"));
+        if (!category.isVisibleTo(user.getId())) {
+            throw new ForbiddenException("Category with id " + category.getId()
+                    + " is personal and belongs to another user");
         }
         Instant createdAt = request.createdAt() != null ? request.createdAt() : Instant.now();
-        return records.save(request.userId(), request.categoryId(), createdAt, request.amount());
+        ExpenseRecordEntity saved = records.save(
+                new ExpenseRecordEntity(user, category, createdAt, request.amount()));
+        return ExpenseRecordResponse.from(saved);
     }
 
     /**
@@ -55,8 +65,10 @@ public class ExpenseRecordService {
      * @param id record id
      * @return the record
      */
-    public ExpenseRecord getById(long id) {
+    @Transactional(readOnly = true)
+    public ExpenseRecordResponse getById(long id) {
         return records.findById(id)
+                .map(ExpenseRecordResponse::from)
                 .orElseThrow(() -> new NotFoundException("Record with id " + id + " not found"));
     }
 
@@ -67,12 +79,20 @@ public class ExpenseRecordService {
      * @param categoryId optional category filter
      * @return matching records
      */
-    public List<ExpenseRecord> find(Long userId, Long categoryId) {
+    @Transactional(readOnly = true)
+    public List<ExpenseRecordResponse> find(Long userId, Long categoryId) {
+        List<ExpenseRecordEntity> found;
         if (userId == null && categoryId == null) {
             throw new BadRequestException(
                     "At least one query parameter ('user_id' or 'category_id') is required for filtration");
+        } else if (userId != null && categoryId != null) {
+            found = records.findByUserIdAndCategoryIdOrderById(userId, categoryId);
+        } else if (userId != null) {
+            found = records.findByUserIdOrderById(userId);
+        } else {
+            found = records.findByCategoryIdOrderById(categoryId);
         }
-        return records.find(userId, categoryId);
+        return found.stream().map(ExpenseRecordResponse::from).toList();
     }
 
     /**
@@ -80,9 +100,11 @@ public class ExpenseRecordService {
      *
      * @param id record id
      */
+    @Transactional
     public void delete(long id) {
-        if (!records.deleteById(id)) {
+        if (!records.existsById(id)) {
             throw new NotFoundException("Record with id " + id + " not found");
         }
+        records.deleteById(id);
     }
 }

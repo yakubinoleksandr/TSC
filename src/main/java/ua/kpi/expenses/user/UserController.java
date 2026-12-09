@@ -1,18 +1,20 @@
 package ua.kpi.expenses.user;
 
 import jakarta.validation.Valid;
-import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import ua.kpi.expenses.security.CurrentUser;
 
 /**
- * REST endpoints for users.
+ * REST endpoints for users. Role checks are declared in SecurityConfig.
  */
 @RestController
 public class UserController {
@@ -29,7 +31,7 @@ public class UserController {
     }
 
     /**
-     * GET /users.
+     * GET /users (auditor, admin).
      *
      * @return all users
      */
@@ -39,30 +41,31 @@ public class UserController {
     }
 
     /**
-     * GET /user/{id}.
+     * GET /user/{id} (user: only self; auditor, admin: anybody).
      *
-     * @param id user id
+     * @param id  user id
+     * @param jwt caller's token
      * @return the user
      */
     @GetMapping("/user/{id}")
-    public UserResponse get(@PathVariable long id) {
-        return service.getById(id);
+    public UserResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.getById(CurrentUser.from(jwt), id);
     }
 
     /**
-     * POST /user.
+     * PUT /user/{id}/role (admin).
      *
-     * @param request user data
-     * @return 201 with the created user
+     * @param id      user id
+     * @param request new role
+     * @return updated user
      */
-    @PostMapping("/user")
-    public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest request) {
-        UserResponse user = service.create(request.name());
-        return ResponseEntity.created(URI.create("/user/" + user.id())).body(user);
+    @PutMapping("/user/{id}/role")
+    public UserResponse changeRole(@PathVariable long id, @Valid @RequestBody ChangeRoleRequest request) {
+        return service.changeRole(id, request.role());
     }
 
     /**
-     * DELETE /user/{id}.
+     * DELETE /user/{id} (admin).
      *
      * @param id user id
      * @return 204 No Content

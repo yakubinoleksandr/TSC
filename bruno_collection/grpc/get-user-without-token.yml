@@ -1,0 +1,17 @@
+info:
+  name: "gRPC GetUser - no token (UNAUTHENTICATED)"
+  type: grpc
+  seq: 4
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/GetUser"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  message: |-
+    {
+      "user_id": {{userId}}
+    }
+
+docs: |-
+  No `authorization` metadata. Expected status: UNAUTHENTICATED (RBAC interceptor).

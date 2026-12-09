@@ -1,0 +1,20 @@
+info:
+  name: "gRPC GetUser - user looks up another user (PERMISSION_DENIED)"
+  type: grpc
+  seq: 7
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/GetUser"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  metadata:
+    - name: authorization
+      value: "Bearer {{userToken}}"
+  message: |-
+    {
+      "user_id": {{otherUserId}}
+    }
+
+docs: |-
+  Regular users may only look themselves up. Expected status: PERMISSION_DENIED.

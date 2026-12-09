@@ -5,7 +5,7 @@ info:
 
 http:
   method: PUT
-  url: "{{baseUrl}}/user/{{otherUserId}}/role"
+  url: "{{userServiceUrl}}/user/{{otherUserId}}/role"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -32,4 +32,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Only admins can change roles.
+  User Service. Only admins can change roles.

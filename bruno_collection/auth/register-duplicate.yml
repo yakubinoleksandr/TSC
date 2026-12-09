@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/register"
+  url: "{{userServiceUrl}}/register"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -31,4 +31,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Names are unique (case-insensitive).
+  Names are unique.

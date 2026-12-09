@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{baseUrl}}/category/{{categoryId}}"
+  url: "{{expenseServiceUrl}}/category/{{categoryId}}"
   headers:
     - name: Authorization
       value: "Bearer {{userToken}}"

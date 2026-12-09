@@ -1,0 +1,37 @@
+info:
+  name: "RPC list_categories"
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "list_categories",
+        "params": {},
+        "id": 3
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.result
+      operator: isArray
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Global plus own categories.

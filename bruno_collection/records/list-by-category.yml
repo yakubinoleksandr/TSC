@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/record?category_id={{categoryId}}"
+  url: "{{expenseServiceUrl}}/record?category_id={{categoryId}}"
   params:
     - name: category_id
       value: "{{categoryId}}"
@@ -27,4 +27,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  For users the result is always restricted to their own records.
+  For users the result is restricted to their own records.

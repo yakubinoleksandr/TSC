@@ -1,0 +1,40 @@
+info:
+  name: "RPC batch with a notification"
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      [
+        {"jsonrpc": "2.0", "method": "list_categories", "params": {}, "id": 1},
+        {"jsonrpc": "2.0", "method": "list_categories", "params": {}}
+      ]
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test("only the call with an id is answered", function() {
+          expect(res.body).to.be.an("array");
+          expect(res.body).to.have.lengthOf(1);
+        });
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Notifications inside a batch produce no response element.

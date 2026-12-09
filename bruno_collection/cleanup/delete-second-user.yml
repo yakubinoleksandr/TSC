@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{baseUrl}}/user/{{otherUserId}}"
+  url: "{{userServiceUrl}}/user/{{otherUserId}}"
   headers:
     - name: Authorization
       value: "Bearer {{adminToken}}"

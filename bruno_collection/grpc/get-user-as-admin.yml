@@ -1,0 +1,20 @@
+info:
+  name: "gRPC GetUser - admin looks up any user"
+  type: grpc
+  seq: 6
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/GetUser"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  metadata:
+    - name: authorization
+      value: "Bearer {{adminToken}}"
+  message: |-
+    {
+      "user_id": {{otherUserId}}
+    }
+
+docs: |-
+  Expected: exists = true.

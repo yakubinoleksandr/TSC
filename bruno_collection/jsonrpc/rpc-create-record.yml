@@ -1,0 +1,48 @@
+info:
+  name: "RPC create_record"
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "create_record",
+        "params": {"category_id": {{categoryId}}, "amount": 100.5},
+        "id": 1
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.jsonrpc
+      operator: eq
+      value: "2.0"
+    - expression: res.body.result.status
+      operator: eq
+      value: "created"
+    - expression: res.body.id
+      operator: eq
+      value: "1"
+  scripts:
+    - type: after-response
+      code: |-
+        bru.setVar("rpcRecordId", res.body.result.record_id);
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  JSON-RPC 2.0. Result: `{"record_id": N, "status": "created"}`. Stores `rpcRecordId`.

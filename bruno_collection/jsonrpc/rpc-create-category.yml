@@ -1,0 +1,38 @@
+info:
+  name: "RPC create_category"
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "create_category",
+        "params": {"name": "Rpc hobby"},
+        "id": 4
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.result.name
+      operator: eq
+      value: "Rpc hobby"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Creates a personal category.

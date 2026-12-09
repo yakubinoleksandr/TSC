@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/record"
+  url: "{{expenseServiceUrl}}/record"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -33,4 +33,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  `amount` must be greater than 0 (max 2 decimal places).
+  `amount` must be greater than 0.

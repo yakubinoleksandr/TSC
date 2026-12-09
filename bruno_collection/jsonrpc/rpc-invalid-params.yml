@@ -1,0 +1,38 @@
+info:
+  name: "RPC invalid params (-32602)"
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "create_record",
+        "params": {"category_id": {{categoryId}}},
+        "id": 6
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32602"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  `amount` is required. Details are in `error.data`.

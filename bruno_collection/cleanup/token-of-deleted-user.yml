@@ -1,14 +1,14 @@
 info:
-  name: "Protected endpoint with invalid token (401)"
+  name: "Token of a deleted user is rejected by the Expense Service (401)"
   type: http
-  seq: 11
+  seq: 10
 
 http:
   method: GET
-  url: "{{baseUrl}}/category"
+  url: "{{expenseServiceUrl}}/category"
   headers:
     - name: Authorization
-      value: "Bearer invalid.token.value"
+      value: "Bearer {{userToken}}"
   auth: inherit
 
 runtime:
@@ -24,4 +24,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Malformed token.
+  ValidateToken (gRPC) also checks that the user still exists.

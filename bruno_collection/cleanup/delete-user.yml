@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{baseUrl}}/user/{{userId}}"
+  url: "{{userServiceUrl}}/user/{{userId}}"
   headers:
     - name: Authorization
       value: "Bearer {{adminToken}}"
@@ -21,4 +21,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Admin: 204. The database also removes personal categories and records of the user.
+  Admin: 204.

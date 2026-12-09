@@ -1,11 +1,11 @@
 info:
-  name: "Liveness probe (public)"
+  name: "User Service - liveness (public)"
   type: http
   seq: 1
 
 http:
   method: GET
-  url: "{{baseUrl}}/healthz/live"
+  url: "{{userServiceUrl}}/healthz/live"
   auth: inherit
 
 runtime:
@@ -19,6 +19,3 @@ runtime:
 
 settings:
   encodeUrl: true
-
-docs: |-
-  Public. Returns `alive` and a UTC timestamp.

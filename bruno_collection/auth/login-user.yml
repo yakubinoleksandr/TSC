@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/login"
+  url: "{{userServiceUrl}}/login"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -35,4 +35,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Returns an Access JWT (roles in the `roles` claim). Stored in `userToken`.
+  Returns an Access JWT. Stored in `userToken`; it is accepted by BOTH services.

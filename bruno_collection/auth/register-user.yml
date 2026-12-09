@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/register"
+  url: "{{userServiceUrl}}/register"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -39,4 +39,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Public. Registers a user with the default role `user` and stores `userId`. The name is randomized per run.
+  User Service. Public. Stores `userId`; the name is randomized per run.

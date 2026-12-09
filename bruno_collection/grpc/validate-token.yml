@@ -1,0 +1,17 @@
+info:
+  name: "gRPC ValidateToken - valid token"
+  type: grpc
+  seq: 1
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/ValidateToken"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  message: |-
+    {
+      "token": "{{userToken}}"
+    }
+
+docs: |-
+  Public method. Expected: is_valid = true, user_id = {{userId}}, roles = ["user"].

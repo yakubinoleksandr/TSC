@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/category?user_id={{userId}}"
+  url: "{{expenseServiceUrl}}/category?user_id={{userId}}"
   params:
     - name: user_id
       value: "{{userId}}"
@@ -34,4 +34,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Auditors and admins can pass `user_id` to see another user's personal categories.
+  Auditors and admins can pass `user_id`.

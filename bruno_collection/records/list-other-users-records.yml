@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/record?user_id={{otherUserId}}"
+  url: "{{expenseServiceUrl}}/record?user_id={{otherUserId}}"
   params:
     - name: user_id
       value: "{{otherUserId}}"
@@ -28,4 +28,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Users cannot filter by foreign user ids.
+  Foreign user ids return 404.

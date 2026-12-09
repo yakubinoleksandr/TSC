@@ -1,0 +1,20 @@
+info:
+  name: "gRPC GetUser - the caller himself"
+  type: grpc
+  seq: 3
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/GetUser"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  metadata:
+    - name: authorization
+      value: "Bearer {{userToken}}"
+  message: |-
+    {
+      "user_id": {{userId}}
+    }
+
+docs: |-
+  Token travels in gRPC metadata (`authorization: Bearer ...`). Expected: exists = true, role = "user".

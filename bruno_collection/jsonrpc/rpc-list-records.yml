@@ -1,0 +1,37 @@
+info:
+  name: "RPC list_records"
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "list_records",
+        "params": {"user_id": {{userId}}},
+        "id": 2
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.result
+      operator: isArray
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Same filter rules as GET /record.

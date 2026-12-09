@@ -1,0 +1,41 @@
+info:
+  name: "RPC get_record"
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "get_record",
+        "params": {"record_id": {{rpcRecordId}}},
+        "id": "get-1"
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.result.amount
+      operator: eq
+      value: "100.5"
+    - expression: res.body.id
+      operator: eq
+      value: "get-1"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  String ids are echoed back.

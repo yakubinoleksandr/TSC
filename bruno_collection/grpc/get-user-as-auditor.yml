@@ -1,0 +1,20 @@
+info:
+  name: "gRPC GetUser - auditor (PERMISSION_DENIED)"
+  type: grpc
+  seq: 5
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/GetUser"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  metadata:
+    - name: authorization
+      value: "Bearer {{auditorToken}}"
+  message: |-
+    {
+      "user_id": {{userId}}
+    }
+
+docs: |-
+  GetUser is allowed for roles user and admin only. Expected status: PERMISSION_DENIED.

@@ -5,7 +5,7 @@ info:
 
 http:
   method: GET
-  url: "{{baseUrl}}/users"
+  url: "{{userServiceUrl}}/users"
   headers:
     - name: Authorization
       value: "Bearer {{userToken}}"

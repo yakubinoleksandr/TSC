@@ -1,0 +1,27 @@
+info:
+  name: "Expense Service with invalid token (401)"
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{expenseServiceUrl}}/category"
+  headers:
+    - name: Authorization
+      value: "Bearer invalid.token.value"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.error
+      operator: eq
+      value: "unauthorized"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  The Expense Service asks the User Service (gRPC ValidateToken), which rejects the token.

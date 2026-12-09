@@ -1,0 +1,38 @@
+info:
+  name: "RPC delete_record"
+  type: http
+  seq: 16
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "delete_record",
+        "params": {"record_id": {{rpcRecordId}}},
+        "id": 9
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.result.status
+      operator: eq
+      value: "deleted"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Deletes the record created by the first request of this folder.

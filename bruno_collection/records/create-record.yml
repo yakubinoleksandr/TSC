@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/record"
+  url: "{{expenseServiceUrl}}/record"
   headers:
     - name: Content-Type
       value: "application/json"
@@ -38,4 +38,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  `user_id` is optional and defaults to the caller. Stores `recordId`.
+  `user_id` is optional (defaults to the caller). The Expense Service checks the user via gRPC GetUser, forwarding the token in gRPC metadata. Stores `recordId`.

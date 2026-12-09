@@ -1,0 +1,33 @@
+info:
+  name: "RPC parse error (-32700)"
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: text
+    data: |-
+      {"jsonrpc": "2.0", "method": "list_categories", "params": {}, "id": 1
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32700"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Malformed JSON.

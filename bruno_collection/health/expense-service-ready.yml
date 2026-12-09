@@ -1,0 +1,24 @@
+info:
+  name: "Expense Service - readiness (public)"
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{expenseServiceUrl}}/healthz/ready"
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.status
+      operator: eq
+      value: "ready"
+    - expression: res.body.database
+      operator: eq
+      value: "connected"
+
+settings:
+  encodeUrl: true

@@ -1,17 +1,27 @@
 name: local
 variables:
-  - name: baseUrl
-    value: http://localhost:8080
+  - name: userServiceUrl
+    value: "http://localhost:8081"
     enabled: true
     secret: false
-    description: Base URL of the locally running application
+    description: "Base URL of the User Service REST API (local docker compose)"
+  - name: expenseServiceUrl
+    value: "http://localhost:8080"
+    enabled: true
+    secret: false
+    description: "Base URL of the Expense Service REST and JSON-RPC API (local docker compose)"
+  - name: grpcUrl
+    value: "localhost:9090"
+    enabled: true
+    secret: false
+    description: "Host and port of the User Service gRPC server (local docker compose)"
   - name: adminName
-    value: admin
+    value: "admin"
     enabled: true
     secret: false
-    description: Login of the bootstrap administrator (ADMIN_NAME)
+    description: "Login of the bootstrap administrator (ADMIN_NAME)"
   - name: adminPassword
-    value: Admin12345!
+    value: "Admin12345!"
     enabled: true
     secret: false
-    description: Password of the bootstrap administrator (ADMIN_PASSWORD)
+    description: "Password of the bootstrap administrator (ADMIN_PASSWORD)"

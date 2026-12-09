@@ -1,0 +1,47 @@
+info:
+  name: "RPC batch (3 calls)"
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      [
+        {"jsonrpc": "2.0", "method": "create_record", "params": {"category_id": {{categoryId}}, "amount": 1}, "id": 1},
+        {"jsonrpc": "2.0", "method": "list_categories", "params": {}, "id": 2},
+        {"jsonrpc": "2.0", "method": "no_such_method", "params": {}, "id": "three"}
+      ]
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+  scripts:
+    - type: tests
+      code: |-
+        test("batch returns three responses", function() {
+          expect(res.body).to.be.an("array");
+          expect(res.body).to.have.lengthOf(3);
+        });
+        test("ids match and the third is method-not-found", function() {
+          expect(res.body[0].id).to.equal(1);
+          expect(res.body[1].id).to.equal(2);
+          expect(res.body[2].id).to.equal("three");
+          expect(res.body[2].error.code).to.equal(-32601);
+        });
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Batch payload: an array of requests. One response per request, errors do not abort the batch.

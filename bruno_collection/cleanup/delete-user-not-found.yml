@@ -1,11 +1,11 @@
 info:
   name: "Delete user - not found (404)"
   type: http
-  seq: 10
+  seq: 11
 
 http:
   method: DELETE
-  url: "{{baseUrl}}/user/999999"
+  url: "{{userServiceUrl}}/user/999999"
   headers:
     - name: Authorization
       value: "Bearer {{adminToken}}"

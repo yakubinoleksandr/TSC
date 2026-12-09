@@ -5,7 +5,7 @@ info:
 
 http:
   method: POST
-  url: "{{baseUrl}}/category/global"
+  url: "{{expenseServiceUrl}}/category/global"
   headers:
     - name: Content-Type
       value: "application/json"

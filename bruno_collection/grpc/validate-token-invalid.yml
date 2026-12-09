@@ -1,0 +1,17 @@
+info:
+  name: "gRPC ValidateToken - invalid token"
+  type: grpc
+  seq: 2
+
+grpc:
+  url: "{{grpcUrl}}"
+  method: "/auth.AuthService/ValidateToken"
+  methodType: unary
+  protoFilePath: "../proto/auth.proto"
+  message: |-
+    {
+      "token": "not-a-token"
+    }
+
+docs: |-
+  Expected: is_valid = false.

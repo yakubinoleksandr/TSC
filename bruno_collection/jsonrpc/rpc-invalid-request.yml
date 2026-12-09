@@ -1,0 +1,36 @@
+info:
+  name: "RPC invalid request (-32600)"
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": 1
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32600"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  `method` must be a string.

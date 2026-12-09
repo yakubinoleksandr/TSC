@@ -1,0 +1,38 @@
+info:
+  name: "RPC create_record as auditor (-32003)"
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{auditorToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "create_record",
+        "params": {"category_id": {{categoryId}}, "amount": 5},
+        "id": 7
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32003"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  The same role rules as REST: auditors are read-only.

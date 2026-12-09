@@ -1,17 +1,27 @@
 name: remote
 variables:
-  - name: baseUrl
-    value: https://your-server.example.com
+  - name: userServiceUrl
+    value: "https://users.example.com"
     enabled: true
     secret: false
-    description: Base URL of the deployed application (replace with your own)
+    description: "Base URL of the User Service REST API (replace with your own)"
+  - name: expenseServiceUrl
+    value: "https://expenses.example.com"
+    enabled: true
+    secret: false
+    description: "Base URL of the Expense Service REST and JSON-RPC API (replace with your own)"
+  - name: grpcUrl
+    value: "users.example.com:9090"
+    enabled: true
+    secret: false
+    description: "Host and port of the User Service gRPC server (replace with your own)"
   - name: adminName
-    value: admin
+    value: "admin"
     enabled: true
     secret: false
-    description: Login of the bootstrap administrator (ADMIN_NAME)
+    description: "Login of the bootstrap administrator (ADMIN_NAME)"
   - name: adminPassword
-    value: Admin12345!
+    value: "Admin12345!"
     enabled: true
     secret: false
-    description: Password of the bootstrap administrator (ADMIN_PASSWORD)
+    description: "Password of the bootstrap administrator (ADMIN_PASSWORD)"

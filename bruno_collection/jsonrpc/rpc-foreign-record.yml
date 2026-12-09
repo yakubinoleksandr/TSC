@@ -1,0 +1,38 @@
+info:
+  name: "RPC get_record of another user (-32004)"
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{adminToken}}"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "get_record",
+        "params": {"record_id": 999999},
+        "id": 8
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32004"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Not found. Application error codes: -32001 unauthorized, -32002 service unavailable, -32003 forbidden, -32004 not found.

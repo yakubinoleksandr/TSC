@@ -1,0 +1,33 @@
+info:
+  name: "RPC empty batch (-32600)"
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: Authorization
+      value: "Bearer {{userToken}}"
+  body:
+    type: json
+    data: |-
+      []
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.error.code
+      operator: eq
+      value: "-32600"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  An empty array is an invalid request.

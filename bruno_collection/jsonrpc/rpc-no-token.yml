@@ -1,0 +1,36 @@
+info:
+  name: "RPC without token (401)"
+  type: http
+  seq: 17
+
+http:
+  method: POST
+  url: "{{expenseServiceUrl}}/rpc"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+  body:
+    type: json
+    data: |-
+      {
+        "jsonrpc": "2.0",
+        "method": "list_categories",
+        "params": {},
+        "id": 10
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "401"
+    - expression: res.body.error
+      operator: eq
+      value: "unauthorized"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  Authentication is HTTP-level: the same Bearer token as for REST.

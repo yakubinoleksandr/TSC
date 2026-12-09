@@ -5,7 +5,7 @@ info:
 
 http:
   method: DELETE
-  url: "{{baseUrl}}/user/{{otherUserId}}"
+  url: "{{userServiceUrl}}/user/{{otherUserId}}"
   headers:
     - name: Authorization
       value: "Bearer {{userToken}}"
@@ -24,4 +24,4 @@ settings:
   encodeUrl: true
 
 docs: |-
-  Only admins delete users.
+  User Service: only admins delete users.

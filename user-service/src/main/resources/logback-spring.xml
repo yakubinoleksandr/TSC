@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Structured JSON logging (LR6). Every line is one JSON object with @timestamp, level, logger_name,
+  thread_name, message, service, trace_id and span_id (from the current OpenTelemetry span), plus the
+  structured arguments (kv(...)) used in the code.
+  Profile "test" keeps the usual human-readable console output of Spring Boot.
+-->
+<configuration>
+  <springProperty scope="context" name="serviceName" source="spring.application.name" defaultValue="user-service"/>
+
+  <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <customFields>{"service":"${serviceName}"}</customFields>
+      <!-- the trace ids are written by TraceContextJsonProvider; do not duplicate them from the MDC -->
+      <excludeMdcKeyName>trace_id</excludeMdcKeyName>
+      <excludeMdcKeyName>span_id</excludeMdcKeyName>
+      <excludeMdcKeyName>trace_flags</excludeMdcKeyName>
+      <provider class="ua.kpi.users.observability.TraceContextJsonProvider"/>
+    </encoder>
+  </appender>
+
+  <springProfile name="test">
+    <root level="INFO">
+      <appender-ref ref="CONSOLE"/>
+    </root>
+  </springProfile>
+
+  <springProfile name="!test">
+    <root level="INFO">
+      <appender-ref ref="JSON"/>
+    </root>
+  </springProfile>
+</configuration>

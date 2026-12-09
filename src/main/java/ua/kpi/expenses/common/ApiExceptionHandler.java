@@ -30,7 +30,29 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * Handles access to resources that belong to somebody else.
+     * Handles failed authentication (wrong credentials).
+     *
+     * @param ex the exception
+     * @return 401 response
+     */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ErrorResponse> handleUnauthorized(UnauthorizedException ex) {
+        return build(HttpStatus.UNAUTHORIZED, "unauthorized", ex.getMessage());
+    }
+
+    /**
+     * Handles state conflicts such as duplicate names.
+     *
+     * @param ex the exception
+     * @return 409 response
+     */
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(ConflictException ex) {
+        return build(HttpStatus.CONFLICT, "conflict", ex.getMessage());
+    }
+
+    /**
+     * Handles operations that the caller's role does not allow.
      *
      * @param ex the exception
      * @return 403 response

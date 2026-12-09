@@ -1,0 +1,14 @@
+# Grafana Dashboard Provisioning: every *.json under the path (including json_dashboards/, where
+# monitoring/grafana/dashboards is mounted) is imported automatically when Grafana starts.
+apiVersion: 1
+
+providers:
+  - name: 'Default Dashboards'
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    editable: true
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards

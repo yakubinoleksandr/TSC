@@ -5,3 +5,5 @@ target/
 .DS_Store
 *.log
 .env
+# mount point created by Docker for the Grafana dashboards volume
+monitoring/grafana/provisioning/dashboards/json_dashboards/

@@ -75,6 +75,32 @@ jobs:
           echo
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/category)" = "401"
 
+      - name: Smoke test observability (Jaeger, Prometheus, Grafana, JSON logs)
+        run: |
+          TOKEN=$(curl -fs -X POST http://localhost:8081/login \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"admin","password":"Admin-CI-12345"}' | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+          # a request that crosses both services: Expense Service -> gRPC ValidateToken -> User Service
+          curl -fs http://localhost:8080/category -H "Authorization: Bearer $TOKEN" > /dev/null
+          ok_trace=; ok_metric=
+          for i in $(seq 1 30); do
+            # one trace of expense-service that also contains spans of user-service (W3C Trace Context over gRPC)
+            traces=$(curl -fs 'http://localhost:16686/api/traces?service=expense-service&operation=GET%20%2Fcategory&limit=5' || true)
+            if grep -q '"serviceName":"user-service"' <<< "$traces"; then ok_trace=1; fi
+            # business metric delivered OTel SDK -> Collector -> Prometheus
+            metric=$(curl -fs 'http://localhost:9091/api/v1/query?query=users_logins_total' || true)
+            if grep -q '"job":"user-service"' <<< "$metric"; then ok_metric=1; fi
+            if [ -n "$ok_trace" ] && [ -n "$ok_metric" ]; then break; fi
+            sleep 5
+          done
+          test -n "$ok_trace" || { echo "no cross-service trace in Jaeger"; exit 1; }
+          test -n "$ok_metric" || { echo "no business metric in Prometheus"; exit 1; }
+          # dashboard was provisioned from JSON
+          curl -fs -u admin:admin http://localhost:3000/api/dashboards/uid/expense-platform-observability > /dev/null
+          # JSON logs carry a real trace id
+          docker compose logs expense-service > expense-service.log
+          grep -m 3 -E '"trace_id":"[0-9a-f]{32}"' expense-service.log
+
       - name: Show logs on failure
         if: failure()
         run: docker compose logs

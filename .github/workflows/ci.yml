@@ -1,0 +1,47 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run static code analysis (Checkstyle)
+        run: mvn -B checkstyle:check
+
+      - name: Build and run unit tests
+        run: mvn -B verify
+
+      - name: Build Docker image
+        run: docker build -t expense-app:latest .
+
+      - name: Validate Docker Compose configuration
+        run: docker compose config
+
+      - name: Smoke test container
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8080/healthz/ready; then
+              echo; docker compose down; exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          docker compose down
+          exit 1

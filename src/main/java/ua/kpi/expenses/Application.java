@@ -2,11 +2,13 @@ package ua.kpi.expenses;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
 /**
  * Entry point of the expense-app service.
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
 public class Application {
 
     /**

@@ -1,69 +1,29 @@
 package ua.kpi.expenses.category;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentSkipListMap;
-import java.util.concurrent.atomic.AtomicLong;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 /**
- * In-memory storage of categories.
+ * Spring Data repository for categories.
  */
-@Repository
-public class CategoryRepository {
-
-    private final ConcurrentSkipListMap<Long, Category> storage = new ConcurrentSkipListMap<>();
-    private final AtomicLong sequence = new AtomicLong();
+public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> {
 
     /**
-     * Stores a new category and assigns an id.
+     * Returns global categories only.
      *
-     * @param name category name
-     * @return saved category
+     * @return global categories ordered by id
      */
-    public Category save(String name) {
-        long id = sequence.incrementAndGet();
-        Category category = new Category(id, name);
-        storage.put(id, category);
-        return category;
-    }
+    @Query("select c from CategoryEntity c where c.owner is null order by c.id")
+    List<CategoryEntity> findGlobal();
 
     /**
-     * Returns all categories ordered by id.
+     * Returns global categories plus personal categories of the given user.
      *
-     * @return list of categories
+     * @param userId id of the user
+     * @return visible categories ordered by id
      */
-    public List<Category> findAll() {
-        return List.copyOf(storage.values());
-    }
-
-    /**
-     * Finds a category by id.
-     *
-     * @param id category id
-     * @return the category, if present
-     */
-    public Optional<Category> findById(long id) {
-        return Optional.ofNullable(storage.get(id));
-    }
-
-    /**
-     * Checks whether a category exists.
-     *
-     * @param id category id
-     * @return true if present
-     */
-    public boolean existsById(long id) {
-        return storage.containsKey(id);
-    }
-
-    /**
-     * Removes a category.
-     *
-     * @param id category id
-     * @return true if the category existed
-     */
-    public boolean deleteById(long id) {
-        return storage.remove(id) != null;
-    }
+    @Query("select c from CategoryEntity c left join c.owner o where o is null or o.id = :userId order by c.id")
+    List<CategoryEntity> findVisibleTo(@Param("userId") Long userId);
 }

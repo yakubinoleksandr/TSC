@@ -1,5 +1,6 @@
 package ua.kpi.expenses.common;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,32 @@ public class ApiExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
         return build(HttpStatus.NOT_FOUND, "not_found", ex.getMessage());
+    }
+
+    /**
+     * Handles access to resources that belong to somebody else.
+     *
+     * @param ex the exception
+     * @return 403 response
+     */
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<ErrorResponse> handleForbidden(ForbiddenException ex) {
+        return build(HttpStatus.FORBIDDEN, "forbidden", ex.getMessage());
+    }
+
+    /**
+     * Handles constraint violations raised by the persistence layer (entity validation).
+     *
+     * @param ex the exception
+     * @return 400 response listing all violations
+     */
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex) {
+        String message = ex.getConstraintViolations().stream()
+                .map(violation -> violation.getPropertyPath() + " " + violation.getMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, message);
     }
 
     /**

@@ -1,0 +1,35 @@
+info:
+  name: Create record - invalid amount (400)
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{baseUrl}}/record"
+  headers:
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "user_id": {{userId}},
+        "category_id": {{categoryId}},
+        "amount": -5
+      }
+  auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.error
+      operator: eq
+      value: "invalid_request"
+
+settings:
+  encodeUrl: true
+
+docs: |-
+  `amount` must be greater than 0.

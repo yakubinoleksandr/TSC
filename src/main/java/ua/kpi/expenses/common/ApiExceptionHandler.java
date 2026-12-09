@@ -1,0 +1,83 @@
+package ua.kpi.expenses.common;
+
+import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+/**
+ * Converts exceptions into the standard JSON error format.
+ */
+@RestControllerAdvice
+public class ApiExceptionHandler {
+
+    private static final String INVALID_REQUEST = "invalid_request";
+
+    /**
+     * Handles missing resources.
+     *
+     * @param ex the exception
+     * @return 404 response
+     */
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, "not_found", ex.getMessage());
+    }
+
+    /**
+     * Handles business-level bad requests.
+     *
+     * @param ex the exception
+     * @return 400 response
+     */
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, ex.getMessage());
+    }
+
+    /**
+     * Handles failed bean validation of request bodies.
+     *
+     * @param ex the exception
+     * @return 400 response listing all violations
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, message);
+    }
+
+    /**
+     * Handles unreadable (malformed) JSON bodies.
+     *
+     * @param ex the exception
+     * @return 400 response
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadable(HttpMessageNotReadableException ex) {
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST, "Request body is missing or malformed JSON");
+    }
+
+    /**
+     * Handles parameters of the wrong type (for example a non-numeric id).
+     *
+     * @param ex the exception
+     * @return 400 response
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return build(HttpStatus.BAD_REQUEST, INVALID_REQUEST,
+                "Parameter '" + ex.getName() + "' has invalid value '" + ex.getValue() + "'");
+    }
+
+    private static ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(new ErrorResponse(code, message));
+    }
+}
